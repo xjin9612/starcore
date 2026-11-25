@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import sys
@@ -11,17 +10,21 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from starcore.articles import load_articles
+from starcore import repo_meta
+from starcore.articles import Article, load_articles
 from starcore.build import SiteData
 from starcore.config import Config, ConfigError, load_config
 from starcore.site import SiteError, build_site
 from starcore.site_page import SOCIAL_PREVIEW, detect_repo
-from starcore.vocab import VocabError, load_vocab
+from starcore.vocab import Vocab, VocabError, load_vocab
 
 log = logging.getLogger("starcore")
 
-# 設定、詞彙清單或文章有錯誤，沒有產生任何輸出。
+# 部分工作失敗；已取得的結果照常寫入。
+EXIT_PARTIAL = 1
+# 設定、詞彙清單或文章有錯誤，或缺少環境變數，沒有產生任何輸出。
 EXIT_USAGE = 2
 
 
@@ -30,26 +33,30 @@ class UsageError(Exception):
 
 
 def load_repo_meta(path: Path) -> dict[str, dict[str, Any]]:
-    """檔案不存在時回傳空的 dict，所有文章都視為查不到。"""
+    """檔案不存在時記警告並回傳空的 dict。"""
     if not path.exists():
-        log.warning("找不到 %s，所有文章的 repo 資訊都會顯示查不到", path)
-        return {}
+        log.warning("找不到 %s，所有文章都視為沒有 repo 資訊", path)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        return repo_meta.load(path)
     except (OSError, ValueError) as e:
         raise UsageError(f"無法讀取 {path}：{e}") from None
-    if not isinstance(data, dict) or not all(isinstance(v, dict) for v in data.values()):
-        raise UsageError(f"{path} 必須是 {{owner/name: {{...}}}} 的物件")
-    return data
+
+
+def _articles(args: argparse.Namespace, vocab: Vocab) -> list[Article] | None:
+    """文章有錯誤時記下每個錯誤並回傳 None。"""
+    articles, errors = load_articles(args.articles, vocab)
+    if not errors:
+        return articles
+    for error in errors:
+        log.error("%s", error)
+    log.error("%d 個錯誤", len(errors))
+    return None
 
 
 def cmd_site(args: argparse.Namespace, cfg: Config) -> int:
     vocab = load_vocab(args.tags)
-    articles, errors = load_articles(args.articles, vocab)
-    if errors:
-        for error in errors:
-            log.error("%s", error)
-        log.error("%d 個錯誤，沒有產生網站", len(errors))
+    articles = _articles(args, vocab)
+    if articles is None:
         return EXIT_USAGE
     data = SiteData(
         articles=articles,
@@ -66,21 +73,54 @@ def cmd_site(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_meta(args: argparse.Namespace, cfg: Config) -> int:
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token:
+        raise UsageError("缺少環境變數 GITHUB_TOKEN")
+    articles = _articles(args, load_vocab(args.tags))
+    if articles is None:
+        return EXIT_USAGE
+    previous = load_repo_meta(args.repo_meta)
+    repos = [a.repo for a in articles]
+    targets = [r for r in repos if r not in previous] if args.only_new else repos
+    fetched_at = datetime.now(UTC).isoformat(timespec="seconds")
+    result = repo_meta.fetch(
+        repo_meta.GitHubClient(token), targets, fetched_at, ZoneInfo(cfg.timezone)
+    )
+    for repo, actual in sorted(result.renamed.items()):
+        log.warning("%s 在 GitHub 的名稱是 %s，請更新文章路徑與 repo 欄位", repo, actual)
+    for repo, meta in sorted(result.entries.items()):
+        if meta.get("missing"):
+            log.warning("%s：GitHub 查不到這個 repo（刪除、轉私人或沒有權限）", repo)
+    repo_meta.save(args.repo_meta, repo_meta.merge(previous, result, repos))
+    log.info(
+        "repo 資訊：查詢 %d 個，成功 %d 個，失敗 %d 個",
+        len(targets),
+        len(result.entries),
+        len(result.failed),
+    )
+    return EXIT_PARTIAL if result.failed else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="starcore", description="GitHub 項目評測文章站")
     parser.add_argument("--config", type=Path, default=Path("config.toml"))
     parser.add_argument("--articles", type=Path, default=Path("articles"), help="文章目錄")
     parser.add_argument("--repo-meta", type=Path, default=Path("repo_meta.json"))
+    parser.add_argument("--tags", type=Path, default=Path("tags.toml"), help="詞彙清單")
     sub = parser.add_subparsers(dest="command", required=True)
     p_site = sub.add_parser("site", help="驗證文章並產生靜態網站")
     p_site.add_argument("--out", type=Path, default=Path("_site"), help="輸出目錄，會先清空")
-    p_site.add_argument("--tags", type=Path, default=Path("tags.toml"), help="詞彙清單")
     p_site.add_argument("--web", type=Path, default=Path("web"), help="前端靜態檔目錄")
     p_site.add_argument("--assets", type=Path, default=Path("assets"), help="icon 與分享圖目錄")
+    p_meta = sub.add_parser(
+        "meta", help="抓取文章的 repo 資訊，寫入 repo_meta.json（需要 GITHUB_TOKEN）"
+    )
+    p_meta.add_argument("--only-new", action="store_true", help="只查 repo_meta.json 還沒有的 repo")
     return parser
 
 
-_COMMANDS = {"site": cmd_site}
+_COMMANDS = {"site": cmd_site, "meta": cmd_meta}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

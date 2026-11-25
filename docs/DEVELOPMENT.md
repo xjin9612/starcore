@@ -59,13 +59,17 @@ uv run python tools/sync_skill.py
 | 指令 | 作用 |
 |---|---|
 | `starcore site` | 驗證文章並產生靜態網站到 `_site/` |
+| `starcore meta` | 抓取所有文章的 repo 資訊，寫入 `repo_meta.json`。`--only-new` 只查還沒有資料的 repo |
 
-共用參數：`--config`（預設 `config.toml`）、`--articles`（預設 `articles`）、`--repo-meta`（預設 `repo_meta.json`）。
+共用參數：`--config`（預設 `config.toml`）、`--articles`（預設 `articles`）、`--repo-meta`（預設 `repo_meta.json`）、`--tags`（預設 `tags.toml`）。
+
+`meta` 需要環境變數 `GITHUB_TOKEN`。查公開 repo 用 workflow 的 `GITHUB_TOKEN` 即可。token 只從環境變數讀取，錯誤訊息與 log 不輸出 token。
 
 | 結束碼 | 意義 |
 |---|---|
 | `0` | 成功 |
-| `2` | 設定、`tags.toml`、`repo_meta.json` 或文章有錯誤，沒有產生任何輸出 |
+| `1` | `meta` 有 repo 查詢失敗；其他 repo 的結果照常寫入 |
+| `2` | 設定、`tags.toml`、`repo_meta.json` 或文章有錯誤，或缺少環境變數，沒有產生任何輸出 |
 
 ## repo 結構
 
@@ -134,9 +138,15 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 { "owner/name": { "stars": 33216, "language": "C", "license": "BSD-2-Clause", "pushed_at": "2026-11-24", "archived": false, "fetched_at": "2026-11-25T00:10:00+00:00" } }
 ```
 
-- 用 GraphQL 一次查多個 repo；查不到（改名、轉私人、刪除）時寫 `{ "missing": true, "fetched_at": … }`，網站顯示「目前查不到這個 repo 的資訊」。
-- repo 改名時 GitHub 會轉址；查到的 `nameWithOwner` 與文章的 `repo` 不同時，記一行警告，提醒作者更新文章路徑。
-- `license` 用 SPDX 代碼，沒有時為 `null`。
+- 用 GraphQL 一次查 50 個 repo，以 `repository(owner, name)` 查詢。
+- GitHub 回報 `NOT_FOUND`（刪除、轉私人）時寫 `{ "missing": true, "fetched_at": … }`，網站顯示「目前查不到這個 repo 的資訊」。
+- repo 改名時 GitHub 會轉址；查到的 `nameWithOwner` 與文章的 `repo` 不同時（大小寫不同也算），記一行警告，提醒作者更新文章路徑。
+- `license` 用 SPDX 代碼；沒有授權資訊或 GitHub 判斷不出（`NOASSERTION`）時為 `null`。
+- `pushed_at` 是最後 push 的日期，依 `site.timezone` 換算。
+- 查詢失敗（連線錯誤、HTTP 錯誤、`NOT_FOUND` 以外的錯誤、格式不對）的 repo 沿用先前的資料，結束碼 `1`。每批獨立處理，一批失敗不影響其他批。5xx 與連線錯誤重試 3 次。
+- 只保留目前有文章的 repo；文章刪除後，下次抓取時移除它的資料。
+- 文章有錯誤時不抓取，也不改寫 `repo_meta.json`。
+- 鍵依字母排序、縮排 1 格，每日的 diff 只顯示變動的欄位。
 - 文章在 `repo_meta.json` 沒有條目時，網站資料的 `repo_meta` 寫 `{ "missing": true }`。
 
 ## starstrata 連動
@@ -198,12 +208,18 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 | workflow | 觸發 | 內容 |
 |---|---|---|
 | `ci.yml` | push 到 `main`、pull request | `sync_skill.py --check`、ruff、mypy、pytest、建置網站；另一個 job 跑瀏覽器測試 |
-| `site.yml` | push 到 `main`、每日排程、`workflow_dispatch` | 建置網站並部署到 GitHub Pages |
+| `site.yml` | push 到 `main`、每日排程、`workflow_dispatch` | 抓取 repo 資訊並 commit，建置網站並部署到 GitHub Pages |
 
 - 第三方 action 一律固定到 commit SHA。
 - runner 固定為 `ubuntu-26.04`，不用 `ubuntu-latest`。uv 版本固定在 workflow 的 `UV_VERSION`。
 - 相依套件用 `uv sync --locked` 安裝，`uv.lock` 過期時失敗。部署只安裝執行期相依（`--no-dev`）。
 - `site.yml` 只在 `main` 執行，設定 `concurrency`，同時只允許一個執行，後到的排隊等待。
+- `site.yml` 的 `meta` job：
+  - 排程與手動執行時查全部文章；push 時加 `--only-new`，只查新文章，新文章部署時就有 repo 資訊。
+  - `repo_meta.json` 有變動才 commit，以 `github-actions[bot]` push 到 `main`；push 失敗時 rebase 後重試，最多 3 次。
+  - 抓取部分失敗時照常 commit 已取得的資料，job 最後標為失敗。
+  - `GITHUB_TOKEN` 權限為 `contents: write`。`GITHUB_TOKEN` push 的 commit 不會再觸發 workflow。
+- `build` job 在 `meta` 之後執行，checkout 分支最新的 commit；`meta` 失敗時仍用現有資料照常部署。
 - 每日排程在 UTC 23:41，晚於 starstrata 的每日更新，「今日上榜」才會對上 starstrata 當天的榜單。
 - Dependabot 每週檢查 uv 套件與 GitHub Actions 的更新（`.github/dependabot.yml`）。
 - GitHub Pages 的來源要設成 GitHub Actions。

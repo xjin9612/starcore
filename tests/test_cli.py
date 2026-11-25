@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from starcore import repo_meta
 from starcore.cli import main
+from starcore.http import Request, Response
+from starcore.repo_meta import GitHubClient
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -109,6 +113,106 @@ def test_empty_articles_directory_builds_an_empty_site(repo: Path) -> None:
 def test_repo_files_build(tmp_path: Path) -> None:
     """repo 自己的 articles/、repo_meta.json 與設定能建置成功。"""
     args = ["--config", str(ROOT / "config.toml"), "--articles", str(ROOT / "articles")]
-    args += ["--repo-meta", str(ROOT / "repo_meta.json"), "site", "--out", str(tmp_path / "s")]
-    args += ["--tags", str(ROOT / "tags.toml"), "--web", str(ROOT / "web")]
+    args += ["--repo-meta", str(ROOT / "repo_meta.json"), "--tags", str(ROOT / "tags.toml")]
+    args += ["site", "--out", str(tmp_path / "s"), "--web", str(ROOT / "web")]
     assert main([*args, "--assets", str(ROOT / "assets")]) == 0
+
+
+class FakeGitHub:
+    """依查詢的 owner/name 回應：fail 裡的 repo 回傳 FORBIDDEN，missing 裡的回傳 NOT_FOUND。"""
+
+    def __init__(
+        self, *, missing: Collection[str] = frozenset(), fail: Collection[str] = frozenset()
+    ) -> None:
+        self.missing, self.fail = missing, fail
+        self.queried: list[str] = []
+
+    def __call__(self, request: Request) -> Response:
+        assert request.body is not None
+        variables = json.loads(request.body)["variables"]
+        data: dict[str, Any] = {}
+        errors = []
+        for i in range(len(variables) // 2):
+            repo = f"{variables[f'o{i}']}/{variables[f'n{i}']}"
+            self.queried.append(repo)
+            if repo in self.missing or repo in self.fail:
+                data[f"r{i}"] = None
+                kind = "NOT_FOUND" if repo in self.missing else "FORBIDDEN"
+                errors.append({"type": kind, "path": [f"r{i}"], "message": kind})
+            else:
+                name = "nginx/nginx-renamed" if repo == "nginx/nginx" else repo
+                data[f"r{i}"] = {
+                    "nameWithOwner": name,
+                    "stargazerCount": 7,
+                    "isArchived": False,
+                    "pushedAt": "2026-11-25T00:00:00Z",
+                    "primaryLanguage": {"name": "C"},
+                    "licenseInfo": {"spdxId": "MIT"},
+                }
+        return Response(200, json.dumps({"data": data, "errors": errors}).encode())
+
+
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch) -> Callable[..., FakeGitHub]:
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+
+    def install(**kwargs: set[str]) -> FakeGitHub:
+        fake = FakeGitHub(**kwargs)
+        monkeypatch.setattr(
+            repo_meta,
+            "GitHubClient",
+            lambda token: GitHubClient(token, transport=fake, sleep=lambda _: None),
+        )
+        return fake
+
+    return install
+
+
+def test_meta_fetches_every_article(
+    repo: Path, github: Callable[..., FakeGitHub], caplog: pytest.LogCaptureFixture
+) -> None:
+    (repo / "repo_meta.json").write_text('{"gone/repo": {"stars": 1}}', encoding="utf-8")
+    fake = github(missing={"example-org/legacy-sync"})
+    assert main(["meta"]) == 0
+    data = read(repo / "repo_meta.json")
+    assert len(fake.queried) == 10 and sorted(data) == sorted(fake.queried)
+    assert data["example-org/legacy-sync"]["missing"] is True
+    assert data["obra/superpowers"]["stars"] == 7
+    assert "nginx/nginx 在 GitHub 的名稱是 nginx/nginx-renamed" in caplog.text
+    assert "example-org/legacy-sync：GitHub 查不到這個 repo" in caplog.text
+
+
+def test_meta_keeps_previous_data_when_a_query_fails(
+    repo: Path, github: Callable[..., FakeGitHub]
+) -> None:
+    github(fail={"obra/superpowers"})
+    before = read(repo / "repo_meta.json")["obra/superpowers"]
+    assert main(["meta"]) == 1
+    data = read(repo / "repo_meta.json")
+    assert data["obra/superpowers"] == before and data["nginx/nginx"]["stars"] == 7
+
+
+def test_meta_only_new(repo: Path, github: Callable[..., FakeGitHub]) -> None:
+    meta = read(repo / "repo_meta.json")
+    del meta["nginx/nginx"]
+    (repo / "repo_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    fake = github()
+    assert main(["meta", "--only-new"]) == 0
+    assert fake.queried == ["nginx/nginx"]
+    data = read(repo / "repo_meta.json")
+    assert (
+        data["nginx/nginx"]["stars"] == 7 and data["obra/superpowers"] == meta["obra/superpowers"]
+    )
+
+
+def test_meta_requires_token_and_valid_articles(
+    repo: Path, github: Callable[..., FakeGitHub], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = github()
+    before = (repo / "repo_meta.json").read_text(encoding="utf-8")
+    path = repo / "articles/nginx/nginx.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("rating: 必備", "rating: 五星"))
+    assert main(["meta"]) == 2
+    monkeypatch.setenv("GITHUB_TOKEN", " ")
+    assert main(["meta"]) == 2
+    assert fake.queried == [] and (repo / "repo_meta.json").read_text(encoding="utf-8") == before
