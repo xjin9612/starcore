@@ -62,8 +62,8 @@ const DAY = 86400000;
 const toMs = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 const articleHref = repo => '#/a/' + repo.split('/').map(encodeURIComponent).join('/');
 const ghUrl = repo => 'https://github.com/' + repo.split('/').map(encodeURIComponent).join('/');
-const STARSTRATA = 'https://xjin9612.github.io/starstrata/';
-const starstrataUrl = repo => STARSTRATA + '#/repo/' + repo.split('/').map(encodeURIComponent).join('/');
+// base 是 meta.starstrata_url，結尾一定是 /；路由與 starstrata 的 repo 詳細頁一致。
+const starstrataUrl = (base, repo) => base + '#/repo/' + repo.split('/').map(encodeURIComponent).join('/');
 const sep = () => t('summary.sep');
 function fmtTime(iso, tz) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -331,7 +331,7 @@ async function viewArticle(route, meta, all) {
     [t('article.github'), ext(ghUrl(a.repo), esc(a.repo))],
     a.homepage ? [t('article.homepage'), ext(a.homepage, esc(a.homepage.replace(/^https:\/\//, '').replace(/\/$/, '')))] : null,
     [t('article.source'), a.source_url ? ext(a.source_url, esc(VOCAB.sources[a.source] || a.source)) : esc(VOCAB.sources[a.source] || a.source)],
-    a.in_starstrata ? [t('article.starstrata'), ext(starstrataUrl(a.repo), t('article.starstrataLink'))] : null
+    a.in_starstrata && meta.starstrata_url ? [t('article.starstrata'), ext(starstrataUrl(meta.starstrata_url, a.repo), t('article.starstrataLink'))] : null
   ].filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   const unknown = `<span class="unk">${t('article.unknown')}</span>`;
   const repoCard = m.missing
@@ -608,8 +608,10 @@ function updateSearch() {
   results = []; active = -1;
   if (idxState !== 'ready') {
     listEl.innerHTML = '';
-    foot.innerHTML = `<div class="dd-empty">${idxState === 'error' ? t('search.failed') : t('search.loading')}</div>`;
-    if (idxState === 'idle' || idxState === 'error') { idxState = 'idle'; loadIndex(); }
+    foot.innerHTML = idxState === 'error'
+      ? `<div class="dd-empty"><span>${t('search.failed')}</span><button type="button" class="btn" id="qRetry">${t('error.retry')}</button></div>`
+      : `<div class="dd-empty">${t('search.loading')}</div>`;
+    if (idxState === 'idle') loadIndex();
     openPanel(); syncActive();
     return;
   }
@@ -654,7 +656,12 @@ q.addEventListener('keydown', e => {
 });
 panel.addEventListener('mousedown', e => {
   const li = e.target.closest('.dd-item');
-  if (li) { e.preventDefault(); openArticle(li.dataset.repo); }
+  if (li) { e.preventDefault(); openArticle(li.dataset.repo); return; }
+  if (e.target.closest('#qRetry')) e.preventDefault(); // 焦點留在搜尋框
+});
+// 用 click 而不是 mousedown，鍵盤操作按鈕時也會觸發。
+panel.addEventListener('click', e => {
+  if (e.target.closest('#qRetry')) { idxState = 'idle'; loadIndex(); updateSearch(); q.focus(); }
 });
 listEl.addEventListener('mousemove', e => { const li = e.target.closest('.dd-item'); if (li) { active = [...listEl.children].indexOf(li); syncActive(); } });
 document.addEventListener('mousedown', e => { if (!e.target.closest('.search')) closeSearch(); });

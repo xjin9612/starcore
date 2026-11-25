@@ -99,7 +99,7 @@ button { font: inherit; color: inherit; }
 .dd-snip { grid-column: 1 / -1; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dd-item .rating { align-self: center; }
 .dd-foot { font-size: 14px; color: var(--muted); padding: 8px 10px 4px; border-top: 1px solid var(--border); margin-top: 4px; }
-.dd-empty { padding: 14px 10px; color: var(--muted); }
+.dd-empty { padding: 14px 10px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 /* ===== 主體 ===== */
 .wrap { flex: 1 0 auto; width: 100%; max-width: var(--content-max); margin: 0 auto; padding: 8px var(--page-pad) 40px; }
