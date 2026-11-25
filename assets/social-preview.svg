@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <title>starcore</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e3a8a"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fef3c7"/>
+      <stop offset="1" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#sky)"/>
+  <path d="M0 500 C320 492 576 470 794 464 C1024 458 1152 440 1280 430 V640 H0 Z" fill="#fde68a"/>
+    <path d="M0 542 C320 534 576 512 794 506 C1024 500 1152 482 1280 472 V640 H0 Z" fill="#fbbf24"/>
+    <path d="M0 584 C320 576 576 554 794 548 C1024 542 1152 524 1280 514 V640 H0 Z" fill="#f59e0b"/>
+    <path d="M0 624 C320 616 576 594 794 588 C1024 582 1152 564 1280 554 V640 H0 Z" fill="#b45309"/>
+  <ellipse cx="1086" cy="486" rx="92" ry="24" fill="#0f172a" opacity="0.55"/>
+  <rect x="1010" y="214.0" width="152" height="69.0" fill="#fde68a"/>
+    <rect x="1010" y="282.0" width="152" height="69.0" fill="#fbbf24"/>
+    <rect x="1010" y="350.0" width="152" height="69.0" fill="#f59e0b"/>
+    <path d="M1010 418.0 H1162 V486 A76.0 26 0 0 1 1010 486 Z" fill="#b45309"/>
+    <path d="M1010 214 H1162 V486 A76.0 26 0 0 1 1010 486 Z" fill="url(#sheen)"/>
+    <ellipse cx="1086.0" cy="214" rx="76.0" ry="26" fill="#fef3c7"/>
+    <ellipse cx="1086.0" cy="214" rx="66.0" ry="21" fill="#fde68a"/>
+  <polygon points="1196.0,42.0 1209.5,77.4 1247.4,79.3 1217.9,103.1 1227.7,139.7 1196.0,119.0 1164.3,139.7 1174.1,103.1 1144.6,79.3 1182.5,77.4" fill="url(#star)" stroke="#fef3c7" stroke-width="7" stroke-linejoin="round"/>
+  <polygon points="900.0,104.0 904.1,114.3 915.2,115.1 906.7,122.2 909.4,132.9 900.0,127.0 890.6,132.9 893.3,122.2 884.8,115.1 895.9,114.3" fill="#fef3c7" opacity="0.85"/>
+  <circle cx="760" cy="200" r="5" fill="#fef3c7" opacity="0.5"/>
+  <circle cx="1220" cy="300" r="5" fill="#fef3c7" opacity="0.5"/>
+  <text x="96" y="210" font-family="Liberation Sans, DejaVu Sans, sans-serif" font-size="112" font-weight="700" fill="#f8fafc">starcore</text>
+  <text x="100" y="282" font-family="Liberation Sans, DejaVu Sans, sans-serif" font-size="38" fill="#cbd5e1">Curated GitHub projects, reviewed and tagged</text>
+  <text x="100" y="340" font-family="Noto Sans CJK TC, sans-serif" font-size="34" fill="#94a3b8">值得收藏的 GitHub 項目，附評測與標籤</text>
+</svg>
