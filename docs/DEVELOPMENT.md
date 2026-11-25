@@ -19,6 +19,13 @@ uv run mypy
 uv run pytest
 ```
 
+改了 `web/` 或 `src/starcore/site.py` 時，另外跑瀏覽器測試。第一次執行前先下載 Chromium：
+
+```sh
+uv run playwright install chromium
+uv run pytest -m e2e
+```
+
 預覽網站：先執行 `uv run starcore site`，再執行 `python3 -m http.server -d _site 8000`，開啟 `http://localhost:8000`。用示意文章預覽時加上 `--articles tests/fixtures/articles --repo-meta tests/fixtures/repo_meta.json`（放在 `site` 之前）。
 
 改了 `tags.toml` 時，先更新 skill 再提交：
@@ -42,6 +49,13 @@ uv run python tools/sync_skill.py
   - `starstrata/`：starstrata 的 `search-index.json` 與 `trending.json`，格式與 starstrata 網站發布的相同。
   - `graphql/repos.json`：GitHub GraphQL 的真實回應，含查不到的 repo 與大小寫不同的名稱。
 - 示意文章只放在 `tests/fixtures/`，不放進 `articles/`。
+- 瀏覽器測試放在 `tests/e2e/`，標記為 `e2e`，預設的 `pytest` 不執行。
+  - 流程：用 `tests/fixtures/` 的文章、repo 資訊與 starstrata 資料執行 `starcore site`，建出 zh-TW、en 與沒有文章的網站，在本機起 HTTP server，再用 Playwright 開啟。
+  - 瀏覽器時鐘固定在 2026-11-25，「近 30 天新增」不隨日子改變。
+  - 讀取失敗、載入中、查不到 repo 等狀態，用 Playwright 攔截 `data/*.json` 的請求呈現。
+  - 每個測試結束時檢查：沒有 JS 錯誤、沒有失敗的請求、沒有連到本機以外的網址。預期會出錯的測試自己檢查後清空。
+  - 用 Playwright 的等待條件，不用固定秒數的等待。
+  - `test_prototype_checks.py` 是設計原型的 72 項檢查；`test_acceptance.py` 補上 [pages.md](pages.md) 驗收清單的其他項目。
 
 ## 設定
 
