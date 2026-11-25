@@ -1,0 +1,174 @@
+"""讀取並驗證 articles/<owner>/<name>.md。欄位規則與 skills/starcore-article/SKILL.md 一致。"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from starcore.vocab import Vocab
+
+REQUIRED = ("title", "summary", "discovered", "repo", "tags", "rating", "source")
+OPTIONAL = ("homepage", "source_url")
+TAGS_MIN, TAGS_MAX = 3, 5
+SUMMARY_MAX = 60
+
+# GitHub 的 owner 與 repo 名稱只含這些字元。
+_SEGMENT = re.compile(r"[A-Za-z0-9_.-]+")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# 只把「空白 + #」當註解，網址裡的 /#/ 不受影響。
+_COMMENT = re.compile(r"\s+#.*$")
+_FIELD = re.compile(r"([a-z_]+):\s*(.*)")
+
+type FieldValue = str | list[str]
+
+
+class ArticleError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Article:
+    repo: str
+    title: str
+    summary: str
+    discovered: str
+    tags: tuple[str, ...]
+    rating: str
+    """推薦程度的代碼（tags.toml 的 key），不是文章裡寫的 label。"""
+    source: str
+    """來源的代碼（tags.toml 的 key）。"""
+    homepage: str | None
+    source_url: str | None
+    body: str
+    """欄位區之後的 Markdown。"""
+
+
+def valid_segment(name: str) -> bool:
+    return bool(_SEGMENT.fullmatch(name)) and name not in (".", "..")
+
+
+def parse_front_matter(text: str) -> tuple[dict[str, FieldValue], str]:
+    """只支援 skill 規定的寫法：`key: value`、`key: [a, b]`、行尾 ` # 註解`。"""
+    if not text.startswith("---\n"):
+        raise ArticleError("檔案開頭沒有 --- 欄位區塊")
+    lines = text[4:].split("\n")
+    try:
+        end = lines.index("---")
+    except ValueError:
+        raise ArticleError("欄位區塊沒有結尾的 ---") from None
+    fields: dict[str, FieldValue] = {}
+    for no, raw in enumerate(lines[:end], start=2):
+        line = _COMMENT.sub("", raw).strip()
+        if not line:
+            continue
+        m = _FIELD.fullmatch(line)
+        if not m:
+            raise ArticleError(f"第 {no} 行格式不對：{raw!r}")
+        key, value = m.groups()
+        if key in fields:
+            raise ArticleError(f"欄位 {key} 重複")
+        if value.startswith("["):
+            if not value.endswith("]"):
+                raise ArticleError(f"{key} 的清單沒有結尾的 ]")
+            fields[key] = [v.strip() for v in value[1:-1].split(",") if v.strip()]
+        else:
+            fields[key] = value
+    return fields, "\n".join(lines[end + 1 :])
+
+
+def validate(fields: dict[str, FieldValue], path_repo: str, vocab: Vocab, body: str) -> Article:
+    """path_repo 是由檔案路徑得到的 owner/name。所有錯誤合併成一個 ArticleError。"""
+    errors = [f"不認得的欄位 {k}" for k in fields if k not in REQUIRED + OPTIONAL]
+    errors += [f"缺少欄位 {k}" for k in REQUIRED if not fields.get(k)]
+    if errors:
+        raise ArticleError("；".join(errors))
+    scalar: dict[str, str] = {}
+    for key, value in fields.items():
+        if key == "tags":
+            continue
+        if isinstance(value, list):
+            errors.append(f"{key} 不能是清單")
+        else:
+            scalar[key] = value
+    if errors:
+        raise ArticleError("；".join(errors))
+
+    if scalar["repo"] != path_repo:
+        errors.append(f"repo 是 {scalar['repo']}，但檔案路徑是 {path_repo}")
+    discovered = scalar["discovered"]
+    try:
+        if not _DATE.fullmatch(discovered):
+            raise ValueError
+        date.fromisoformat(discovered)
+    except ValueError:
+        errors.append(f"discovered 不是 YYYY-MM-DD：{discovered}")
+    if len(scalar["summary"]) > SUMMARY_MAX:
+        errors.append(f"summary 超過 {SUMMARY_MAX} 字")
+
+    raw_tags = fields["tags"]
+    tags = raw_tags if isinstance(raw_tags, list) else [raw_tags]
+    unknown = [t for t in tags if vocab.category_of(t) is None]
+    if unknown:
+        errors.append(
+            f"tags.toml 沒有這些標籤：{', '.join(unknown)}（要用新標籤，先加進 tags.toml）"
+        )
+    if not TAGS_MIN <= len(tags) <= TAGS_MAX:
+        errors.append(f"標籤要 {TAGS_MIN} 到 {TAGS_MAX} 個，目前 {len(tags)} 個")
+    if len(set(tags)) != len(tags):
+        errors.append("標籤重複")
+    if not any((c := vocab.category_of(t)) is not None and c.required for t in tags):
+        errors.append("缺少「" + "」或「".join(vocab.required_labels) + "」標籤")
+
+    rating = vocab.rating_by_label(scalar["rating"])
+    if rating is None:
+        errors.append(f"rating 只能是 {'、'.join(r.label for r in vocab.ratings)}")
+    source = vocab.source_by_label(scalar["source"])
+    if source is None:
+        errors.append(f"source 只能是 {'、'.join(s.label for s in vocab.sources)}")
+    for key in OPTIONAL:
+        if key in scalar and not scalar[key].startswith("https://"):
+            errors.append(f"{key} 必須是 https:// 開頭")
+    if errors or rating is None or source is None:
+        raise ArticleError("；".join(errors))
+    return Article(
+        repo=scalar["repo"],
+        title=scalar["title"],
+        summary=scalar["summary"],
+        discovered=discovered,
+        tags=tuple(tags),
+        rating=rating.key,
+        source=source.key,
+        homepage=scalar.get("homepage"),
+        source_url=scalar.get("source_url"),
+        body=body,
+    )
+
+
+def load_articles(root: Path, vocab: Vocab) -> tuple[list[Article], list[str]]:
+    """讀取 root 底下所有 .md，回傳 (通過驗證的文章, 錯誤訊息)。有錯誤時不應輸出網站。"""
+    articles: list[Article] = []
+    errors: list[str] = []
+    for path in sorted(root.rglob("*.md")):
+        rel = path.relative_to(root)
+        if len(rel.parts) != 2:
+            errors.append(f"{path}：文章必須放在 {root}/<owner>/<name>.md")
+            continue
+        owner, name = rel.parts[0], path.stem
+        if not (valid_segment(owner) and valid_segment(name)):
+            errors.append(f"{path}：路徑只能用英數、_、.、-")
+            continue
+        try:
+            fields, body = parse_front_matter(path.read_text(encoding="utf-8"))
+            articles.append(validate(fields, f"{owner}/{name}", vocab, body))
+        except ArticleError as e:
+            errors.append(f"{path}：{e}")
+        except (OSError, UnicodeDecodeError) as e:
+            errors.append(f"{path}：無法讀取（{e}）")
+    counts = Counter(a.repo.lower() for a in articles)
+    dup = sorted(r for r, n in counts.items() if n > 1)
+    if dup:
+        errors.append("同一個 repo（不分大小寫）有多篇文章：" + "、".join(dup))
+    return articles, errors

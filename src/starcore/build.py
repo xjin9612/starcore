@@ -1,0 +1,120 @@
+"""產生網站資料 data/*.json。格式見 docs/DEVELOPMENT.md「網站資料」。"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from starcore.articles import Article
+from starcore.render import plain_text, render_body
+from starcore.vocab import Vocab
+
+type RepoMeta = Mapping[str, Mapping[str, Any]]
+
+
+@dataclass(frozen=True)
+class SiteData:
+    """建置網站資料需要的全部輸入。"""
+
+    articles: list[Article]
+    vocab: Vocab
+    repo_meta: RepoMeta
+    """repo_meta.json 的內容；沒有條目的文章視為查不到。"""
+    locale: str
+    timezone: str
+    generated_at: datetime
+    tracked: Collection[str] = field(default_factory=frozenset)
+    """starstrata 有追蹤的 repo，小寫的 owner/name。"""
+    trending: Collection[str] = field(default_factory=frozenset)
+    """今天在 starstrata 任一 Trending 榜上的 repo，小寫的 owner/name。"""
+    starstrata_url: str | None = None
+
+
+def write_json(path: Path, obj: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    path.write_text(text, encoding="utf-8")
+
+
+def _item(a: Article, meta: Mapping[str, Any], text: str, data: SiteData) -> dict[str, Any]:
+    return {
+        "repo": a.repo,
+        "title": a.title,
+        "summary": a.summary,
+        "discovered": a.discovered,
+        "homepage": a.homepage,
+        "tags": list(a.tags),
+        "rating": a.rating,
+        "source": a.source,
+        "source_url": a.source_url,
+        "repo_meta": dict(meta),
+        "in_starstrata": a.repo.lower() in data.tracked,
+        "trending": a.repo.lower() in data.trending,
+        "text": text,
+    }
+
+
+def write_data(out: Path, data: SiteData) -> None:
+    """寫入 out 底下的 meta.json、tags.json、articles.json 與每篇文章的 JSON。"""
+    articles = sorted(data.articles, key=lambda a: a.repo.lower())
+    articles.sort(key=lambda a: a.discovered, reverse=True)
+    items = []
+    for a in articles:
+        body, toc = render_body(a.body)
+        meta = data.repo_meta.get(a.repo) or {"missing": True}
+        items.append(_item(a, meta, plain_text(body), data))
+        owner, name = a.repo.split("/")
+        doc = {"repo": a.repo, "html": body, "toc": [{"id": t.id, "text": t.text} for t in toc]}
+        write_json(out / "articles" / owner / f"{name}.json", doc)
+    write_json(out / "articles.json", {"items": items})
+
+    counts = Counter(t for a in articles for t in a.tags)
+    v = data.vocab
+    write_json(
+        out / "tags.json",
+        {
+            "ratings": [
+                {"key": r.key, "label": r.label, "label_en": r.label_en}
+                | {"desc": r.desc, "desc_en": r.desc_en}
+                for r in v.ratings
+            ],
+            "sources": [
+                {"key": s.key, "label": s.label, "label_en": s.label_en} for s in v.sources
+            ],
+            "categories": [
+                {
+                    "key": c.key,
+                    "label": c.label,
+                    "label_en": c.label_en,
+                    "required": c.required,
+                    "tags": [
+                        {"tag": t.tag, "desc": t.desc, "desc_en": t.desc_en}
+                        | {"count": counts.get(t.tag, 0)}
+                        for t in c.tags
+                    ],
+                }
+                for c in v.categories
+            ],
+        },
+    )
+
+    fetched = [str(i["repo_meta"]["fetched_at"]) for i in items if i["repo_meta"].get("fetched_at")]
+    write_json(
+        out / "meta.json",
+        {
+            "count": len(items),
+            "ratings": {r.key: sum(1 for a in articles if a.rating == r.key) for r in v.ratings},
+            "archived": sum(1 for i in items if i["repo_meta"].get("archived") is True),
+            "latest": articles[0].discovered if articles else None,
+            "repo_meta_at": max(fetched) if fetched else None,
+            "generated_at": data.generated_at.isoformat(timespec="seconds"),
+            "locale": data.locale,
+            "timezone": data.timezone,
+            "starstrata_url": data.starstrata_url,
+        },
+    )
