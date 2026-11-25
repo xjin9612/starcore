@@ -1,0 +1,47 @@
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[project]
+name = "starcore"
+version = "0.1.0"
+description = "GitHub 項目評測文章站：每篇文章介紹一個值得收藏的 repo"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+  "markdown-it-py>=4.0",
+]
+
+[project.scripts]
+starcore = "starcore.cli:main"
+
+[dependency-groups]
+dev = [
+  "mypy>=2.4",
+  "playwright>=1.65",
+  "pytest>=9.2",
+  "ruff>=0.17",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "-m", "not e2e"]
+markers = ["e2e: 瀏覽器測試（tests/e2e），預設不執行，用 pytest -m e2e 執行"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# 全形標點是繁中文字的正常寫法。
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# 示意文章的內文是長段中文字串。
+"tests/fixtures/make_samples.py" = ["E501"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "tools"]
