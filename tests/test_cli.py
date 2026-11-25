@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from starcore import repo_meta
+from starcore import repo_meta, starstrata
 from starcore.cli import main
 from starcore.http import Request, Response
 from starcore.repo_meta import GitHubClient
@@ -31,6 +31,26 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GITHUB_REPOSITORY", "me/starcore")
     return tmp_path
+
+
+class FakeStarstrata:
+    """回應 starstrata 網站的兩個資料檔，內容取自 tests/fixtures/starstrata/。"""
+
+    def __init__(self, status: int = 200) -> None:
+        self.status = status
+        self.urls: list[str] = []
+
+    def __call__(self, request: Request) -> Response:
+        self.urls.append(request.url)
+        name = request.url.rsplit("/", 1)[1]
+        return Response(self.status, (FIXTURES / "starstrata" / name).read_bytes())
+
+
+@pytest.fixture(autouse=True)
+def fake_starstrata(monkeypatch: pytest.MonkeyPatch) -> FakeStarstrata:
+    fake = FakeStarstrata()
+    monkeypatch.setattr(starstrata, "urllib_transport", fake)
+    return fake
 
 
 def read(path: Path) -> Any:
@@ -216,3 +236,51 @@ def test_meta_requires_token_and_valid_articles(
     monkeypatch.setenv("GITHUB_TOKEN", " ")
     assert main(["meta"]) == 2
     assert fake.queried == [] and (repo / "repo_meta.json").read_text(encoding="utf-8") == before
+
+
+def test_site_marks_starstrata_tracking_and_trending(
+    repo: Path, fake_starstrata: FakeStarstrata
+) -> None:
+    assert main(["site"]) == 0
+    items = {i["repo"]: i for i in read(repo / "_site/data/articles.json")["items"]}
+    tracked = {r for r, i in items.items() if i["in_starstrata"]}
+    assert tracked == set(items) - {"example-org/legacy-sync"}
+    assert {r for r, i in items.items() if i["trending"]} == {
+        "obra/superpowers",
+        "firecrawl/firecrawl",
+    }
+    base = "https://xjin9612.github.io/starstrata/"
+    assert fake_starstrata.urls == [base + "data/search-index.json", base + "data/trending.json"]
+    assert read(repo / "_site/data/meta.json")["starstrata_url"] == base
+
+
+def test_site_builds_when_starstrata_is_offline(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(starstrata, "urllib_transport", FakeStarstrata(status=404))
+    assert main(["site"]) == 0
+    items = read(repo / "_site/data/articles.json")["items"]
+    assert len(items) == 10 and not any(i["in_starstrata"] or i["trending"] for i in items)
+    assert caplog.text.count("讀不到 starstrata") == 2
+
+
+def test_site_reads_local_starstrata_files(repo: Path, fake_starstrata: FakeStarstrata) -> None:
+    strata = FIXTURES / "starstrata"
+    args = ["--starstrata-index", str(strata / "search-index.json")]
+    args += ["--starstrata-trending", str(strata / "trending.json")]
+    assert main(["site", *args]) == 0
+    assert fake_starstrata.urls == []
+    items = read(repo / "_site/data/articles.json")["items"]
+    assert sum(i["trending"] for i in items) == 2
+
+
+def test_site_without_starstrata_url(repo: Path, fake_starstrata: FakeStarstrata) -> None:
+    config = repo / "config.toml"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(text.replace('url = "https://xjin9612.github.io/starstrata/"', 'url = ""'))
+    assert main(["site"]) == 0
+    assert fake_starstrata.urls == []
+    assert read(repo / "_site/data/meta.json")["starstrata_url"] is None
+    assert "foot-link" not in (repo / "_site/index.html").read_text(encoding="utf-8").replace(
+        "foot-links", ""
+    )

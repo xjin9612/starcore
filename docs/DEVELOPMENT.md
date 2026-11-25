@@ -35,10 +35,12 @@ uv run python tools/sync_skill.py
 
 ## 測試規則
 
-- 測試不連網路。
+- 測試不連網路。`tests/conftest.py` 讓 `urllib.request.urlopen` 一律失敗；HTTP 用假的 transport 模擬。
 - 測試用的資料放在 `tests/fixtures/`：
   - `articles/`：10 篇示意文章，由 `make_samples.py` 產生。`tests/test_build.py` 檢查兩者一致，改文章時改產生器再重新產生。
   - `repo_meta.json`：示意文章的 repo 資訊。
+  - `starstrata/`：starstrata 的 `search-index.json` 與 `trending.json`，格式與 starstrata 網站發布的相同。
+  - `graphql/repos.json`：GitHub GraphQL 的真實回應，含查不到的 repo 與大小寫不同的名稱。
 - 示意文章只放在 `tests/fixtures/`，不放進 `articles/`。
 
 ## 設定
@@ -58,7 +60,7 @@ uv run python tools/sync_skill.py
 
 | 指令 | 作用 |
 |---|---|
-| `starcore site` | 驗證文章並產生靜態網站到 `_site/` |
+| `starcore site` | 驗證文章並產生靜態網站到 `_site/`；`--starstrata-index`、`--starstrata-trending` 改讀本機的 starstrata 資料 |
 | `starcore meta` | 抓取所有文章的 repo 資訊，寫入 `repo_meta.json`。`--only-new` 只查還沒有資料的 repo |
 
 共用參數：`--config`（預設 `config.toml`）、`--articles`（預設 `articles`）、`--repo-meta`（預設 `repo_meta.json`）、`--tags`（預設 `tags.toml`）。
@@ -151,11 +153,14 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 
 ## starstrata 連動
 
-建置時讀 starstrata 已發布的資料（`<starstrata 網址>/data/search-index.json` 與 `trending.json`）：
+建置時讀 starstrata 已發布的資料（`<starstrata.url>data/search-index.json` 與 `data/trending.json`），不改 starstrata 的程式：
 
-- `in_starstrata`：starstrata 有追蹤這個 repo，文章頁附上 starstrata 詳細頁的連結。
-- `trending`：今天在 starstrata 的任何一個 Trending 榜上，卡片與文章頁顯示「今日上榜」。這取代標籤裡的 `#trending`。
-- 讀不到 starstrata 時兩個欄位都是 `false`，建置照常完成。
+- `in_starstrata`：`search-index.json` 有這個 repo（不分大小寫），文章頁附上 starstrata 詳細頁的連結。
+- `trending`：在 `trending.json` 的任何一個榜上（任何期間、任何語言），卡片與文章頁顯示「今日上榜」。這取代標籤裡的 `#trending`。
+- 只讀兩個欄位：`search-index.json` 每列的第一個值（`full_name`），`trending.json` 每筆的 `full_name`。
+- 兩個檔案各自處理。讀不到（連線失敗、HTTP 錯誤、不是 JSON、格式不符）時記警告，對應的欄位全部是 `false`，建置照常完成。5xx 與連線錯誤重試 3 次。
+- `starstrata.url` 是空字串時不讀取，兩個欄位都是 `false`。
+- `starcore site --starstrata-index <檔案> --starstrata-trending <檔案>` 改讀本機檔案，測試與離線建置用。
 - starstrata 那邊：作者短評（`notes.toml`）的 `article` 填 starcore 的文章網址即可連回來，不需要改 starstrata 的程式。
 
 ## 網站

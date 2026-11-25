@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from starcore import repo_meta
+from starcore import repo_meta, starstrata
 from starcore.articles import Article, load_articles
 from starcore.build import SiteData
 from starcore.config import Config, ConfigError, load_config
@@ -58,13 +58,21 @@ def cmd_site(args: argparse.Namespace, cfg: Config) -> int:
     articles = _articles(args, vocab)
     if articles is None:
         return EXIT_USAGE
+    meta = load_repo_meta(args.repo_meta)
+    strata = starstrata.load(
+        cfg.starstrata_url,
+        index_file=args.starstrata_index,
+        trending_file=args.starstrata_trending,
+    )
     data = SiteData(
         articles=articles,
         vocab=vocab,
-        repo_meta=load_repo_meta(args.repo_meta),
+        repo_meta=meta,
         locale=cfg.locale,
         timezone=cfg.timezone,
         generated_at=datetime.now(UTC),
+        tracked=strata.tracked,
+        trending=strata.trending,
         starstrata_url=cfg.starstrata_url or None,
     )
     assets = [args.assets / "icon.svg", args.assets / SOCIAL_PREVIEW]
@@ -113,6 +121,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_site.add_argument("--out", type=Path, default=Path("_site"), help="輸出目錄，會先清空")
     p_site.add_argument("--web", type=Path, default=Path("web"), help="前端靜態檔目錄")
     p_site.add_argument("--assets", type=Path, default=Path("assets"), help="icon 與分享圖目錄")
+    p_site.add_argument(
+        "--starstrata-index", type=Path, help="改讀這個 search-index.json，不從 starstrata 網站讀取"
+    )
+    p_site.add_argument(
+        "--starstrata-trending", type=Path, help="改讀這個 trending.json，不從 starstrata 網站讀取"
+    )
     p_meta = sub.add_parser(
         "meta", help="抓取文章的 repo 資訊，寫入 repo_meta.json（需要 GITHUB_TOKEN）"
     )
