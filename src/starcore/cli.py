@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from starcore import repo_meta, starstrata
+from starcore import notify, repo_meta, starstrata, telegram
 from starcore.articles import Article, load_articles
 from starcore.build import SiteData
 from starcore.config import Config, ConfigError, load_config
@@ -110,6 +110,46 @@ def cmd_meta(args: argparse.Namespace, cfg: Config) -> int:
     return EXIT_PARTIAL if result.failed else 0
 
 
+def cmd_notify(args: argparse.Namespace, cfg: Config) -> int:
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        log.warning("未設定 TELEGRAM_BOT_TOKEN 或 TELEGRAM_CHAT_ID，略過通知")
+        return 0
+    try:
+        thread = telegram.thread_id(os.environ.get("TELEGRAM_THREAD_ID", ""))
+    except ValueError as e:
+        raise UsageError(str(e)) from None
+    if thread is not None:
+        log.info("發送到群組主題 %d", thread)
+    try:
+        repos = notify.added_articles(args.git_dir, args.before, args.after)
+    except notify.NoBaseError as e:
+        log.warning("無法判斷這次新增的文章，略過通知：%s", e)
+        return 0
+    if not repos:
+        log.info("沒有新文章")
+        return 0
+    vocab = load_vocab(args.tags)
+    articles = _articles(args, vocab)
+    if articles is None:
+        return EXIT_USAGE
+    messages, unknown = notify.new_article_messages(
+        repos, articles, vocab, cfg.locale, cfg.site_url
+    )
+    for repo in unknown:
+        log.warning("%s 不在 %s，略過", repo, args.articles)
+    sender = telegram.TelegramSender(token, chat_id, thread_id=thread)
+    for i, text in enumerate(messages):
+        try:
+            sender.send(text)
+        except telegram.TelegramError as e:
+            log.error("Telegram 發送失敗（已發送 %d 則，共 %d 則）：%s", i, len(messages), e)
+            return EXIT_PARTIAL
+    log.info("已發送 %d 則新文章通知：%s", len(messages), "、".join(repos))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="starcore", description="GitHub 項目評測文章站")
     parser.add_argument("--config", type=Path, default=Path("config.toml"))
@@ -131,10 +171,18 @@ def build_parser() -> argparse.ArgumentParser:
         "meta", help="抓取文章的 repo 資訊，寫入 repo_meta.json（需要 GITHUB_TOKEN）"
     )
     p_meta.add_argument("--only-new", action="store_true", help="只查 repo_meta.json 還沒有的 repo")
+    p_notify = sub.add_parser(
+        "notify",
+        help="發送 before..after 之間新增文章的 Telegram 通知"
+        "（需要 TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_ID）",
+    )
+    p_notify.add_argument("--before", required=True, help="push 之前的 commit")
+    p_notify.add_argument("--after", required=True, help="push 之後的 commit")
+    p_notify.add_argument("--git-dir", type=Path, default=Path("."), help="git repo 的目錄")
     return parser
 
 
-_COMMANDS = {"site": cmd_site, "meta": cmd_meta}
+_COMMANDS = {"site": cmd_site, "meta": cmd_meta, "notify": cmd_notify}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

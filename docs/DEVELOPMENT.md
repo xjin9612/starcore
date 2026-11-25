@@ -62,6 +62,7 @@ uv run python tools/sync_skill.py
 |---|---|
 | `starcore site` | 驗證文章並產生靜態網站到 `_site/`；`--starstrata-index`、`--starstrata-trending` 改讀本機的 starstrata 資料 |
 | `starcore meta` | 抓取所有文章的 repo 資訊，寫入 `repo_meta.json`。`--only-new` 只查還沒有資料的 repo |
+| `starcore notify --before <commit> --after <commit>` | 發送兩個 commit 之間新增文章的 Telegram 通知 |
 
 共用參數：`--config`（預設 `config.toml`）、`--articles`（預設 `articles`）、`--repo-meta`（預設 `repo_meta.json`）、`--tags`（預設 `tags.toml`）。
 
@@ -70,7 +71,7 @@ uv run python tools/sync_skill.py
 | 結束碼 | 意義 |
 |---|---|
 | `0` | 成功 |
-| `1` | `meta` 有 repo 查詢失敗；其他 repo 的結果照常寫入 |
+| `1` | `meta` 有 repo 查詢失敗，其他 repo 的結果照常寫入；或 `notify` 發送失敗 |
 | `2` | 設定、`tags.toml`、`repo_meta.json` 或文章有錯誤，或缺少環境變數，沒有產生任何輸出 |
 
 ## repo 結構
@@ -190,6 +191,35 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - `text` 是內文的純文字（前 4,000 字），給搜尋用。文章數量是幾十篇，搜尋直接用 `articles.json`，不另外做索引。超過約 300 篇或 2MB 時再拆索引。
 - `rating`、`source` 輸出代碼（`must`、`rec`、`ref`、`watch`；`community`、`starstrata`、`other`），文字由 `tags.json` 依介面語言選用。
 
+## 通知
+
+新文章 push 到 main 並部署後，由「地質學家」bot 發到 Telegram 群組的 starcore 主題：
+
+```
+新收藏：NGINX（必備）
+高效能的 web server、反向代理與負載平衡器
+#cpp #backend #devops #stable #production
+https://xjin9612.github.io/starcore/#/a/nginx/nginx
+```
+
+- 用 `git diff --find-renames --diff-filter=A <before> <after>` 找出新增的 `articles/<owner>/<name>.md`。修改舊文章、改名或搬移的文章不通知。
+- 一篇文章一則訊息。標籤列出文章的全部標籤。`site.locale` 為 `en` 時標題列改為 `New pick: NGINX (Must-have)`，摘要與標籤不變。
+- 文章網址是 `<site.url>#/a/<owner>/<name>`，各段 URL 編碼，與 `web/app.js` 的 `articleHref` 一致；改路由時兩邊一起改。`site.url` 是空字串時不附網址。
+- `before` 是全為 0 的 SHA（新分支）或找不到的 commit（force push）時記警告並略過，避免把既有文章都當成新文章。
+- 建置失敗的 push 不會部署，也不發通知；修正後的 push 裡那篇文章已不是新增，不會補發。
+- 重跑 workflow 會重複發送。
+- `site.yml` 的 `concurrency` 只保留一個排隊中的執行；排隊中的 push 執行被更新的執行取代時，那次 push 新增的文章不會通知。
+- 用 Bot API `sendMessage`，`parse_mode` 為 `HTML`，關閉連結預覽；標題與摘要做 HTML 跳脫。
+- 單則訊息超過 4096 字元時依行分段發送。每則最多嘗試 3 次：連線錯誤與 5xx 間隔 1、2 秒重試；429 且 `retry_after` 不超過 60 秒時等待後重試。
+- `sendMessage` 不是冪等操作：Telegram 已收下但回應失敗時，重試會重複發送。
+- bot token 在請求網址裡，例外訊息與 log 不帶網址。
+- bot token、群組 id 放在 repo secrets：`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`。未設定時略過發送，結束碼 `0`。
+- 主題 id 放在 repository variable `TELEGRAM_THREAD_ID`。它不是祕密，可以寫進 log。規則與 starstrata 相同：
+  - 沒有設定或只有空白：不帶 `message_thread_id`。群組開啟 Topics 時發到 General。
+  - 去掉前後空白後只有 ASCII 數字、且大於 0：每則訊息與每個分段都帶 `message_thread_id`。
+  - 其他值：結束碼 `2`，不發送。不退回 General，避免訊息發錯主題卻沒人發現。
+- 三個專案共用同一個 bot 與群組，各自一個主題。
+
 ## 前端
 
 與 starstrata 同一套做法：純 HTML/CSS/JS、hash 路由、`i18n.js` 兩種語言 key 一致、插入 HTML 的資料一律 `esc()`（文章 HTML 已在建置時處理）、主題跟隨系統且可固定、返回還原捲動與焦點。設計規則見 [DESIGN.md](DESIGN.md)，頁面規格與驗收清單見 [pages.md](pages.md)。
@@ -225,6 +255,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
   - 抓取部分失敗時照常 commit 已取得的資料，job 最後標為失敗。
   - `GITHUB_TOKEN` 權限為 `contents: write`。`GITHUB_TOKEN` push 的 commit 不會再觸發 workflow。
 - `build` job 在 `meta` 之後執行，checkout 分支最新的 commit；`meta` 失敗時仍用現有資料照常部署。
+- `notify` job 只在 push 時執行，在 `deploy` 成功後發送新文章通知。checkout 完整歷史，比較 `github.event.before` 與 `github.sha`。
 - 每日排程在 UTC 23:41，晚於 starstrata 的每日更新，「今日上榜」才會對上 starstrata 當天的榜單。
 - Dependabot 每週檢查 uv 套件與 GitHub Actions 的更新（`.github/dependabot.yml`）。
 - GitHub Pages 的來源要設成 GitHub Actions。
