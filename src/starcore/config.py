@@ -1,0 +1,88 @@
+"""讀取並驗證 config.toml。"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+LOCALES = ("zh-TW", "en")
+
+
+class ConfigError(ValueError):
+    """設定檔內容不合法。訊息包含出錯的鍵路徑。"""
+
+
+@dataclass(frozen=True)
+class Config:
+    locale: str
+    timezone: str
+    """IANA 時區名稱，已確認存在。"""
+    site_url: str
+    """結尾一定是 /；空字串表示沒有設定。"""
+    starstrata_url: str
+    """結尾一定是 /；空字串表示不讀取 starstrata。"""
+
+
+class _Section:
+    """逐鍵讀取一個 TOML 表，結束時拒絕未讀取的鍵。"""
+
+    def __init__(self, root: dict[str, Any], name: str) -> None:
+        value = root.get(name)
+        if not isinstance(value, dict):
+            raise ConfigError(f"[{name}]: 缺少此區段或不是表格")
+        self._data: dict[str, Any] = value
+        self._name = name
+        self._read: set[str] = set()
+
+    def get_str(self, key: str, *, allow_empty: bool = False) -> str:
+        self._read.add(key)
+        value = self._data.get(key)
+        if not isinstance(value, str) or (not value and not allow_empty):
+            raise ConfigError(f"{self._name}.{key}: 必須是{'' if allow_empty else '非空'}字串")
+        return value
+
+    def get_url(self, key: str) -> str:
+        """https:// 開頭的網址或空字串，回傳時補上結尾的 /。"""
+        value = self.get_str(key, allow_empty=True).strip()
+        if not value:
+            return ""
+        if not value.startswith("https://"):
+            raise ConfigError(f"{self._name}.{key}: 必須是空字串或 https:// 開頭的網址")
+        return value if value.endswith("/") else value + "/"
+
+    def finish(self) -> None:
+        unknown = sorted(set(self._data) - self._read)
+        if unknown:
+            raise ConfigError(f"[{self._name}]: 未知的設定 {', '.join(unknown)}")
+
+
+def parse_config(data: dict[str, Any]) -> Config:
+    unknown = sorted(set(data) - {"site", "starstrata"})
+    if unknown:
+        raise ConfigError(f"未知的區段 {', '.join(unknown)}")
+    site = _Section(data, "site")
+    locale = site.get_str("locale")
+    if locale not in LOCALES:
+        raise ConfigError(f"site.locale: 無效的值 {locale!r}，可用值為 {', '.join(LOCALES)}")
+    timezone = site.get_str("timezone")
+    try:
+        ZoneInfo(timezone)
+    except ZoneInfoNotFoundError, ValueError:
+        raise ConfigError(f"site.timezone: 找不到時區 {timezone!r}") from None
+    site_url = site.get_url("url")
+    site.finish()
+    starstrata = _Section(data, "starstrata")
+    starstrata_url = starstrata.get_url("url")
+    starstrata.finish()
+    return Config(locale, timezone, site_url, starstrata_url)
+
+
+def load_config(path: Path) -> Config:
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise ConfigError(f"無法讀取 {path}：{e}") from None
+    return parse_config(data)

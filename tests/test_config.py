@@ -1,0 +1,53 @@
+"""config.py 的測試。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from starcore.config import Config, ConfigError, load_config, parse_config
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def raw(**site: Any) -> dict[str, Any]:
+    base = {"locale": "zh-TW", "timezone": "Asia/Taipei", "url": "https://me.example/starcore"}
+    return {"site": base | site, "starstrata": {"url": ""}}
+
+
+def test_repo_config_is_valid() -> None:
+    cfg = load_config(ROOT / "config.toml")
+    assert cfg.locale == "zh-TW" and cfg.site_url.endswith("/")
+
+
+def test_urls_get_trailing_slash_and_may_be_empty() -> None:
+    assert parse_config(raw()) == Config("zh-TW", "Asia/Taipei", "https://me.example/starcore/", "")
+    assert parse_config(raw(url=" ")).site_url == ""
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (raw(locale="ja"), "site.locale: 無效的值 'ja'"),
+        (raw(timezone="Mars/Base"), "site.timezone: 找不到時區"),
+        (raw(timezone=""), "site.timezone: 必須是非空字串"),
+        (raw(url="http://me.example/"), "site.url: 必須是空字串或 https://"),
+        (raw(url=1), "site.url: 必須是字串"),
+        (raw(extra=1), "[site]: 未知的設定 extra"),
+        (raw() | {"notify": {}}, "未知的區段 notify"),
+        ({"site": raw()["site"]}, "[starstrata]: 缺少此區段"),
+        (raw() | {"starstrata": {"url": "ftp://x"}}, "starstrata.url: 必須是空字串或 https://"),
+    ],
+)
+def test_invalid_config(data: dict[str, Any], message: str) -> None:
+    with pytest.raises(ConfigError) as e:
+        parse_config(data)
+    assert message in str(e.value)
+
+
+def test_unreadable_config(tmp_path: Path) -> None:
+    (tmp_path / "c.toml").write_text("site = [", encoding="utf-8")
+    with pytest.raises(ConfigError, match="無法讀取"):
+        load_config(tmp_path / "c.toml")

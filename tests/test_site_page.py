@@ -1,0 +1,55 @@
+"""site_page.py 的測試。"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+from starcore.config import Config
+from starcore.site_page import detect_repo, fill_index
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG = Config("en", "UTC", "https://me.example/site/", "https://s.example/strata/")
+
+
+def index() -> str:
+    return (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+
+def test_fill_index() -> None:
+    html = fill_index(index(), CFG, "me/site")
+    assert '<html lang="en">' in html and "<!-- site:" not in html and "__" not in html
+    assert '<meta property="og:image" content="https://me.example/site/social-preview.png">' in html
+    assert 'content="starcore: GitHub projects worth keeping' in html
+    assert 'href="https://github.com/me/site"' in html and "<span>me/site</span>" in html
+    assert 'href="https://s.example/strata/"' in html
+
+
+def test_fill_index_without_urls_or_repo() -> None:
+    html = fill_index(index(), Config("zh-TW", "UTC", "", ""), None)
+    assert '<html lang="zh-Hant">' in html and "og:url" not in html and "og:image" not in html
+    assert "gh-link" not in html and 'foot-link"' not in html and "__" not in html
+    assert "值得收藏的 GitHub 項目" in html
+
+
+def test_repo_name_is_escaped() -> None:
+    block = (
+        '<!-- site:repo-link --><a href="__REPO_URL__">__REPO_NAME__</a><!-- /site:repo-link -->'
+    )
+    html = fill_index(block, CFG, 'a"b/c')
+    assert html == '<a href="https://github.com/a&quot;b/c">a&quot;b/c</a>'
+
+
+def test_detect_repo_from_environment_or_remote(tmp_path: Path) -> None:
+    assert detect_repo({"GITHUB_REPOSITORY": "o/n"}, tmp_path) == "o/n"
+    assert detect_repo({}, tmp_path) is None
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    assert detect_repo({"GITHUB_REPOSITORY": "bad"}, tmp_path) is None
+    git = ["git", "-C", str(tmp_path), "remote", "add", "origin"]
+    subprocess.run([*git, "git@github.com:me/star.core.git"], check=True)
+    assert detect_repo({}, tmp_path) == "me/star.core"
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "remote", "set-url", "origin", "https://gitlab.com/a/b"],
+        check=True,
+    )
+    assert detect_repo({}, tmp_path) is None
