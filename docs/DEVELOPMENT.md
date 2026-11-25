@@ -19,6 +19,8 @@ uv run mypy
 uv run pytest
 ```
 
+預覽網站：先執行 `uv run starcore site`，再執行 `python3 -m http.server -d _site 8000`，開啟 `http://localhost:8000`。用示意文章預覽時加上 `--articles tests/fixtures/articles --repo-meta tests/fixtures/repo_meta.json`（放在 `site` 之前）。
+
 改了 `tags.toml` 時，先更新 skill 再提交：
 
 ```sh
@@ -39,6 +41,32 @@ uv run python tools/sync_skill.py
   - `repo_meta.json`：示意文章的 repo 資訊。
 - 示意文章只放在 `tests/fixtures/`，不放進 `articles/`。
 
+## 設定
+
+`config.toml` 載入時檢查型別與值，未知的區段或鍵視為錯誤。
+
+| 鍵 | 內容 |
+|---|---|
+| `site.locale` | 介面語言，`zh-TW` 或 `en`。文章內容固定是繁中 |
+| `site.timezone` | 網站顯示時間用的 IANA 時區 |
+| `site.url` | 網站網址，用在分享標籤與 Telegram 訊息的文章連結；空字串表示不附 |
+| `starstrata.url` | starstrata 已發布網站的網址；空字串表示不讀取 |
+
+網址必須是 `https://` 開頭，讀取時補上結尾的 `/`。
+
+## 命令列
+
+| 指令 | 作用 |
+|---|---|
+| `starcore site` | 驗證文章並產生靜態網站到 `_site/` |
+
+共用參數：`--config`（預設 `config.toml`）、`--articles`（預設 `articles`）、`--repo-meta`（預設 `repo_meta.json`）。
+
+| 結束碼 | 意義 |
+|---|---|
+| `0` | 成功 |
+| `2` | 設定、`tags.toml`、`repo_meta.json` 或文章有錯誤，沒有產生任何輸出 |
+
 ## repo 結構
 
 ```
@@ -46,6 +74,8 @@ articles/<owner>/<name>.md        文章，一個 repo 一篇
 tags.toml                          詞彙清單：推薦程度、來源、標籤（唯一的來源）
 skills/starcore-article/SKILL.md   產出文章用的 skill（唯一的來源，修改後重新上傳到 claude.ai）
 tools/sync_skill.py                從 tags.toml 更新 skill
+config.toml                        網站設定
+repo_meta.json                     每日抓取的 repo 資訊
 src/starcore/                      建置程式
 web/                               前端
 assets/                            icon.svg、icon.png、social-preview.svg、social-preview.png
@@ -118,6 +148,21 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - 讀不到 starstrata 時兩個欄位都是 `false`，建置照常完成。
 - starstrata 那邊：作者短評（`notes.toml`）的 `article` 填 starcore 的文章網址即可連回來，不需要改 starstrata 的程式。
 
+## 網站
+
+`starcore site` 清空輸出目錄，複製 `web/`、`assets/icon.svg` 與 `assets/social-preview.png`，填入 `index.html`，再寫入 `data/`。
+
+- 輸出目錄不是空的、也不是先前產生的網站（有 `index.html` 與 `data/`）時，拒絕清空，結束碼 `2`。
+- 所有文章通過驗證後才開始寫檔；有錯誤時不動輸出目錄。
+- `repo_meta.json` 不存在時記警告，所有文章顯示查不到 repo 資訊。
+
+`index.html` 用 HTML 註解標出填入位置，未經處理時仍是合法的頁面：
+
+- `<html lang>`：`site.locale` 為 `zh-TW` 時填 `zh-Hant`，`en` 時填 `en`。
+- `<!-- site:meta -->`：依 `site.locale` 的說明、Open Graph 與 Twitter card 標籤。`og:url`、`og:image` 用 `site.url` 組成絕對網址；`site.url` 是空字串時不輸出這兩個。
+- `<!-- site:repo-link -->` 到 `<!-- /site:repo-link -->`：頁尾的 GitHub 連結，`__REPO_URL__`、`__REPO_NAME__` 換成實際值。repo 依序取 `GITHUB_REPOSITORY` 環境變數與 git 的 `origin` remote；都取不到時移除整段。
+- `<!-- site:starstrata-link -->` 到 `<!-- /site:starstrata-link -->`：頁尾的 starstrata 連結，`__STARSTRATA_URL__` 換成 `starstrata.url`；空字串時移除整段。
+
 ## 網站資料
 
 | 檔案 | 內容 |
@@ -146,3 +191,19 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - 相關文章：與目前文章共用 2 個以上標籤（不計狀態標籤 `stable`、`beta`、`experimental`），最多 3 篇。
 - 「近 30 天新增」以瀏覽器的今天為準。
 - 文章頁的目錄只捲動到段落、移動焦點，不改變網址。
+- 搜尋索引讀取失敗時，下拉選單顯示原因與「重試」按鈕。
+
+## GitHub Actions
+
+| workflow | 觸發 | 內容 |
+|---|---|---|
+| `ci.yml` | push 到 `main`、pull request | `sync_skill.py --check`、ruff、mypy、pytest、建置網站；另一個 job 跑瀏覽器測試 |
+| `site.yml` | push 到 `main`、每日排程、`workflow_dispatch` | 建置網站並部署到 GitHub Pages |
+
+- 第三方 action 一律固定到 commit SHA。
+- runner 固定為 `ubuntu-26.04`，不用 `ubuntu-latest`。uv 版本固定在 workflow 的 `UV_VERSION`。
+- 相依套件用 `uv sync --locked` 安裝，`uv.lock` 過期時失敗。部署只安裝執行期相依（`--no-dev`）。
+- `site.yml` 只在 `main` 執行，設定 `concurrency`，同時只允許一個執行，後到的排隊等待。
+- 每日排程在 UTC 23:41，晚於 starstrata 的每日更新，「今日上榜」才會對上 starstrata 當天的榜單。
+- Dependabot 每週檢查 uv 套件與 GitHub Actions 的更新（`.github/dependabot.yml`）。
+- GitHub Pages 的來源要設成 GitHub Actions。
