@@ -5,6 +5,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from starcore.config import Config
 from starcore.site_page import detect_repo, fill_index
 
@@ -40,7 +42,11 @@ def test_repo_name_is_escaped() -> None:
     assert html == '<a href="https://github.com/a&quot;b/c">a&quot;b/c</a>'
 
 
-def test_detect_repo_from_environment_or_remote(tmp_path: Path) -> None:
+def test_detect_repo_from_environment_or_remote(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     assert detect_repo({"GITHUB_REPOSITORY": "o/n"}, tmp_path) == "o/n"
     assert detect_repo({}, tmp_path) is None
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)

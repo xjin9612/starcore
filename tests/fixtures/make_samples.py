@@ -415,7 +415,7 @@ def write_samples(out: Path) -> int:
     for repo, md in A:
         p = out / (repo + ".md")
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(md, encoding="utf-8")
+        p.write_text(md, encoding="utf-8", newline="\n")
     return len(A)
 
 
