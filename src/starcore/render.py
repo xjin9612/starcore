@@ -5,12 +5,16 @@ from __future__ import annotations
 import html
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 # articles.json 的 text 欄位上限（字元），給前端搜尋用。
 TEXT_MAX = 4000
+
+# web/index.html 與 app.js 裡全小寫的 id。段落 id 一律小寫，不能與它們相同；測試檢查清單完整。
+RESERVED_IDS = frozenset({"filters", "live", "main", "q", "subnav", "tabs", "view"})
 
 _TABLE_OPEN = '<table class="md-table">'
 
@@ -22,24 +26,44 @@ class TocEntry:
 
 
 def _markdown() -> MarkdownIt:
-    # html 關閉：文章裡的 HTML 標籤只會顯示成文字。
+    # html 必須關閉：前端不經跳脫就把轉出的 HTML 放進頁面。
     options = {"html": False, "linkify": False, "typographer": False}
     return MarkdownIt("commonmark", options).enable("table")
 
 
 def slugify(text: str, used: set[str]) -> str:
-    """段落 id：去掉開頭的 emoji 與符號，重複時加 -2、-3。會把結果加進 used。"""
+    """段落 id：去掉開頭的 emoji 與符號，重複或在 RESERVED_IDS 裡時加 -2、-3。
+
+    會把結果加進 used。
+    """
     text = re.sub(r"^\W+", "", text)
     base = re.sub(r"[^\w-]+", "-", text.strip().lower()).strip("-") or "section"
     slug, k = base, 2
-    while slug in used:
+    while slug in used or slug in RESERVED_IDS:
         slug, k = f"{base}-{k}", k + 1
     used.add(slug)
     return slug
 
 
 def _inline_text(token: Token) -> str:
-    return "".join(c.content for c in token.children or [] if c.type in ("text", "code_inline"))
+    text = "".join(c.content for c in token.children or [] if c.type in ("text", "code_inline"))
+    return text.strip()
+
+
+def _external(href: str) -> bool:
+    parts = urlsplit(href)
+    return parts.scheme.lower() in ("http", "https") or (not parts.scheme and bool(parts.netloc))
+
+
+def images(md_text: str) -> list[str]:
+    """內文裡所有圖片的網址。"""
+    return [
+        str(child.attrGet("src"))
+        for tok in _markdown().parse(md_text)
+        if tok.type == "inline"
+        for child in tok.children or []
+        if child.type == "image"
+    ]
 
 
 def render_body(md_text: str) -> tuple[str, list[TocEntry]]:
@@ -73,8 +97,7 @@ def render_body(md_text: str) -> tuple[str, list[TocEntry]]:
             tok.tag = f"h{min(int(tok.tag[1]) + 1, 6)}"
         if tok.type == "inline":
             for child in tok.children or []:
-                href = str(child.attrGet("href") or "")
-                if child.type == "link_open" and href.startswith(("http://", "https://")):
+                if child.type == "link_open" and _external(str(child.attrGet("href") or "")):
                     child.attrSet("target", "_blank")
                     child.attrSet("rel", "noopener noreferrer")
         if tok.type == "table_open":

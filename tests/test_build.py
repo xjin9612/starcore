@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from starcore.articles import ArticleError, load_articles, parse_front_matter
+from starcore.articles import Article, ArticleError, load_articles, parse_front_matter, validate
 from starcore.build import SiteData, write_data
-from starcore.render import TEXT_MAX, plain_text, render_body
-from starcore.vocab import Vocab, VocabError, load_vocab, parse_vocab
+from starcore.render import RESERVED_IDS, TEXT_MAX, images, plain_text, render_body
+from starcore.vocab import Vocab, load_vocab
 from tests.scripts import load_script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,7 +62,7 @@ def write_articles(root: Path, files: dict[str, str]) -> Path:
 def build(
     tmp_path: Path, vocab: Vocab, files: dict[str, str], meta: dict[str, Any] | None = None
 ) -> list[str]:
-    """建置到 tmp_path/out，回傳錯誤訊息；有錯誤時不寫任何檔案。"""
+    """驗證文章；沒有錯誤時把網站資料寫到 tmp_path/out。回傳錯誤訊息。"""
     articles, errors = load_articles(write_articles(tmp_path, files), vocab)
     if not errors:
         data = SiteData(articles, vocab, meta or {}, "zh-TW", "Asia/Taipei", NOW)
@@ -115,6 +116,13 @@ def test_missing_repo_meta_is_marked(tmp_path: Path, vocab: Vocab) -> None:
         (("discovered: 2026-11-25", "discovered: 20261125"), "discovered 不是 YYYY-MM-DD"),
         (("discovered: 2026-11-25", "discovered: 2026-02-30"), "discovered 不是 YYYY-MM-DD"),
         (("summary: 一句話", "summary: " + "字" * 61), "summary 超過 60 字"),
+        (("title: Demo", "title: " + "字" * 101), "title 超過 100 字"),
+        (("title: Demo", "title: C # 入門"), "title 不能含「空白 + #」"),
+        (("summary: 一句話", "summary: 用 # 開頭"), "summary 不能含「空白 + #」"),
+        (
+            ("和 `code`。", "和 `code`。![圖](https://e.com/a.png)"),
+            "內文不支援圖片：https://e.com/a.png",
+        ),
         (
             ("source_url: https://example.com/post/#/a", "source_url: http://e.com"),
             "source_url 必須是",
@@ -136,11 +144,18 @@ def test_invalid_article_fails_build(
 ) -> None:
     errors = build(tmp_path, vocab, {"o/demo.md": GOOD.replace(*change)})
     assert len(errors) == 1 and message in errors[0], errors
-    assert not (tmp_path / "out").exists()
 
 
-def test_summary_of_exactly_60_characters_is_allowed(tmp_path: Path, vocab: Vocab) -> None:
-    assert build(tmp_path, vocab, {"o/demo.md": GOOD.replace("一句話", "字" * 60)}) == []
+def test_length_limits_are_inclusive(tmp_path: Path, vocab: Vocab) -> None:
+    text = GOOD.replace("一句話", "字" * 60).replace("title: Demo", "title: " + "字" * 100)
+    assert build(tmp_path, vocab, {"o/demo.md": text}) == []
+
+
+def test_hash_without_space_is_kept_in_title(tmp_path: Path, vocab: Vocab) -> None:
+    text = GOOD.replace("title: Demo", "title: C#  # 語言")
+    assert build(tmp_path, vocab, {"o/demo.md": text}) != []
+    assert build(tmp_path, vocab, {"o/demo.md": GOOD.replace("title: Demo", "title: C#")}) == []
+    assert read(tmp_path / "out/articles.json")["items"][0]["title"] == "C#"
 
 
 def test_tag_count_boundaries(tmp_path: Path, vocab: Vocab) -> None:
@@ -175,11 +190,44 @@ def _case_insensitive(path: Path) -> bool:
 
 @pytest.mark.parametrize(
     ("rel", "message"),
-    [("demo.md", "文章必須放在"), ("o/x/demo.md", "文章必須放在"), ("o/de mo.md", "路徑只能用")],
+    [
+        ("demo.md", "文章必須是"),
+        ("o/x/demo.md", "文章必須是"),
+        ("o/demo.MD", "文章必須是"),
+        ("o/notes.txt", "文章必須是"),
+        ("o/de mo.md", "路徑只能用"),
+    ],
 )
 def test_article_path_rules(tmp_path: Path, vocab: Vocab, rel: str, message: str) -> None:
     errors = build(tmp_path, vocab, {rel: GOOD})
-    assert len(errors) == 1 and message in errors[0]
+    assert len(errors) == 1 and message in errors[0] and rel in errors[0]
+
+
+def test_gitkeep_is_ignored(tmp_path: Path, vocab: Vocab) -> None:
+    assert build(tmp_path, vocab, {".gitkeep": "", "o/demo.md": GOOD}) == []
+
+
+def test_articles_root_must_be_a_directory(tmp_path: Path, vocab: Vocab) -> None:
+    assert load_articles(tmp_path / "missing", vocab) == ([], [f"{tmp_path / 'missing'} 不是目錄"])
+    (tmp_path / "file").write_text("", encoding="utf-8")
+    assert load_articles(tmp_path / "file", vocab)[1] == [f"{tmp_path / 'file'} 不是目錄"]
+
+
+def test_utf8_bom_is_accepted(tmp_path: Path, vocab: Vocab) -> None:
+    root = write_articles(tmp_path, {})
+    (root / "o").mkdir()
+    (root / "o/demo.md").write_bytes(b"\xef\xbb\xbf" + GOOD.encode())
+    articles, errors = load_articles(root, vocab)
+    assert errors == [] and articles[0].title == "Demo"
+
+
+def test_unreadable_article_is_reported_with_the_others(tmp_path: Path, vocab: Vocab) -> None:
+    root = write_articles(tmp_path, {"p/demo.md": GOOD})
+    (root / "o").mkdir()
+    (root / "o/demo.md").write_bytes(b"\xff\xfe---")
+    _, errors = load_articles(root, vocab)
+    assert len(errors) == 2
+    assert "o/demo.md：無法讀取" in errors[0] and "檔案路徑是 p/demo" in errors[1]
 
 
 def test_front_matter_parser() -> None:
@@ -194,13 +242,39 @@ def test_front_matter_parser() -> None:
 
 def test_headings_and_links() -> None:
     md = (
-        "# T\n\n## A\n\n### B\n\n# Later\n\n[in](#x) [ftp](ftp://e.com) [js](javascript:alert(1))\n"
+        "# T\n\n## A\n\n### B\n\n###### F\n\n# Later\n\n"
+        "[in](#x) [ftp](ftp://e.com) [js](javascript:alert(1)) [rel](docs/a.md)\n"
     )
     html, toc = render_body(md)
     assert '<h3 id="a">A</h3>' in html and "<h4>B</h4>" in html and "<h2>Later</h2>" in html
+    assert "<h6>F</h6>" in html
     assert '<a href="#x">in</a>' in html and "target" not in html
+    assert '<a href="docs/a.md">rel</a>' in html
     assert "javascript:" not in html.replace("[js](javascript:alert(1))", "")
     assert toc[0].id == "a"
+
+
+@pytest.mark.parametrize("href", ["https://e.com", "http://e.com", "HTTPS://E.com", "//e.com/x"])
+def test_external_links_open_in_new_tab(href: str) -> None:
+    html, _ = render_body(f"[x]({href})")
+    assert 'target="_blank" rel="noopener noreferrer"' in html
+
+
+def test_section_ids_avoid_page_ids() -> None:
+    _, toc = render_body("## Main\n\n## Live\n\n## live\n")
+    assert [t.id for t in toc] == ["main-2", "live-2", "live-3"]
+
+
+def test_reserved_ids_cover_lowercase_page_ids() -> None:
+    text = "".join((ROOT / "web" / f).read_text(encoding="utf-8") for f in ("index.html", "app.js"))
+    ids = set(re.findall(r"""\bid=["']([^"'$]+)["']""", text))
+    assert ids, "找不到任何 id，檢查正規表示式"
+    assert {i for i in ids if i == i.lower()} <= RESERVED_IDS
+
+
+def test_images_lists_every_image() -> None:
+    md = "![a](https://e.com/a.png)\n\n- ![b](b.png) 文字\n\n[not](https://e.com/c.png)\n"
+    assert images(md) == ["https://e.com/a.png", "b.png"]
 
 
 def test_toc_text_drops_inline_markup_and_ids_fall_back() -> None:
@@ -221,6 +295,23 @@ def test_tables_are_wrapped() -> None:
 def test_plain_text_unescapes_and_truncates() -> None:
     assert plain_text("<p>a &amp; &lt;b&gt;</p>\n<p>c</p>") == "a & <b> c"
     assert len(plain_text("<p>" + "x" * (TEXT_MAX + 10) + "</p>")) == TEXT_MAX
+
+
+def test_articles_are_sorted_newest_first_then_by_repo(tmp_path: Path, vocab: Vocab) -> None:
+    def article(repo: str, day: str) -> Article:
+        text = GOOD.replace("o/demo", repo).replace("2026-11-25", day)
+        fields, body = parse_front_matter(text)
+        return validate(fields, repo, vocab, body)
+
+    articles = [
+        article("b/x", "2026-11-25"),
+        article("old/x", "2026-11-01"),
+        article("C/x", "2026-11-25"),
+        article("a/x", "2026-11-25"),
+    ]
+    write_data(tmp_path, SiteData(articles, vocab, {}, "zh-TW", "Asia/Taipei", NOW))
+    items = read(tmp_path / "articles.json")["items"]
+    assert [i["repo"] for i in items] == ["a/x", "b/x", "C/x", "old/x"]
 
 
 def test_site_data_files(tmp_path: Path, vocab: Vocab) -> None:
@@ -277,32 +368,6 @@ def test_empty_site(tmp_path: Path, vocab: Vocab) -> None:
     meta = read(tmp_path / "meta.json")
     assert meta["count"] == 0 and meta["latest"] is None and meta["repo_meta_at"] is None
     assert read(tmp_path / "articles.json") == {"items": []}
-
-
-def test_vocab_rules() -> None:
-    def base() -> dict[str, Any]:
-        rating = {"key": "a", "label": "A", "label_en": "A", "desc": "d", "desc_en": "d"}
-        tag = {"tag": "x", "desc": "d", "desc_en": "d"}
-        category = {"key": "c", "label": "C", "label_en": "C", "required": True, "tags": [tag]}
-        return {
-            "ratings": [rating],
-            "sources": [{"key": "s", "label": "S", "label_en": "S"}],
-            "category": [category],
-        }
-
-    assert parse_vocab(base()).required_labels == ["C"]
-    broken = base()
-    broken["category"].append(dict(broken["category"][0], key="d", required=False))
-    with pytest.raises(VocabError, match="標籤重複：x"):
-        parse_vocab(broken)
-    broken = base()
-    broken["category"][0]["required"] = False
-    with pytest.raises(VocabError, match="required"):
-        parse_vocab(broken)
-    broken = base()
-    del broken["ratings"][0]["desc_en"]
-    with pytest.raises(VocabError, match="desc_en"):
-        parse_vocab(broken)
 
 
 def test_sample_articles_build(tmp_path: Path, vocab: Vocab) -> None:

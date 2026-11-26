@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,15 @@ from typing import Any
 
 class VocabError(ValueError):
     pass
+
+
+# 代碼與標籤會出現在網址參數與文章的逗號清單裡。
+_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+_RATING_KEYS = ("key", "label", "label_en", "desc", "desc_en")
+_SOURCE_KEYS = ("key", "label", "label_en")
+_CATEGORY_KEYS = ("key", "label", "label_en", "required", "tags")
+_TAG_KEYS = ("tag", "desc", "desc_en")
 
 
 @dataclass(frozen=True)
@@ -71,9 +81,24 @@ def _str(entry: dict[str, Any], key: str, where: str) -> str:
     return value
 
 
-def _entries(raw: Any, where: str) -> list[dict[str, Any]]:
+def _code(entry: dict[str, Any], key: str, where: str) -> str:
+    value = _str(entry, key, where)
+    if not _KEY.fullmatch(value):
+        raise VocabError(f"{where} 的 {key} 只能用小寫英數與 -：{value!r}")
+    return value
+
+
+def _known(entry: dict[str, Any], allowed: tuple[str, ...], where: str) -> None:
+    unknown = sorted(set(entry) - set(allowed))
+    if unknown:
+        raise VocabError(f"{where} 有未知的鍵：{', '.join(unknown)}")
+
+
+def _entries(raw: Any, where: str, allowed: tuple[str, ...]) -> list[dict[str, Any]]:
     if not isinstance(raw, list) or not raw or not all(isinstance(x, dict) for x in raw):
         raise VocabError(f"{where} 必須是非空的表格陣列")
+    for entry in raw:
+        _known(entry, allowed, where)
     return raw
 
 
@@ -84,23 +109,25 @@ def _unique(values: list[str], what: str) -> None:
 
 
 def parse_vocab(data: dict[str, Any]) -> Vocab:
+    _known(data, ("ratings", "sources", "category"), "tags.toml")
     ratings = tuple(
-        Rating(*(_str(r, k, "ratings") for k in ("key", "label", "label_en", "desc", "desc_en")))
-        for r in _entries(data.get("ratings"), "ratings")
+        Rating(_code(r, "key", "ratings"), *(_str(r, k, "ratings") for k in _RATING_KEYS[1:]))
+        for r in _entries(data.get("ratings"), "ratings", _RATING_KEYS)
     )
     sources = tuple(
-        Source(*(_str(s, k, "sources") for k in ("key", "label", "label_en")))
-        for s in _entries(data.get("sources"), "sources")
+        Source(_code(s, "key", "sources"), *(_str(s, k, "sources") for k in _SOURCE_KEYS[1:]))
+        for s in _entries(data.get("sources"), "sources", _SOURCE_KEYS)
     )
     categories = []
-    for c in _entries(data.get("category"), "category"):
-        key = _str(c, "key", "category")
+    for c in _entries(data.get("category"), "category", _CATEGORY_KEYS):
+        key = _code(c, "key", "category")
         required = c.get("required", False)
         if not isinstance(required, bool):
             raise VocabError(f"分類 {key} 的 required 必須是 true 或 false")
+        where = f"分類 {key} 的 tags"
         tags = tuple(
-            Tag(*(_str(t, k, f"分類 {key} 的 tags") for k in ("tag", "desc", "desc_en")))
-            for t in _entries(c.get("tags"), f"分類 {key} 的 tags")
+            Tag(_code(t, "tag", where), _str(t, "desc", where), _str(t, "desc_en", where))
+            for t in _entries(c.get("tags"), where, _TAG_KEYS)
         )
         categories.append(
             Category(
@@ -113,6 +140,7 @@ def parse_vocab(data: dict[str, Any]) -> Vocab:
     _unique([s.key for s in sources], "來源的 key ")
     _unique([s.label for s in sources], "來源的 label ")
     _unique([c.key for c in vocab.categories], "分類的 key ")
+    _unique([c.label for c in vocab.categories], "分類的 label ")
     _unique([t.tag for c in vocab.categories for t in c.tags], "標籤")
     if not vocab.required_labels:
         raise VocabError("至少要有一個 required = true 的分類")
@@ -122,6 +150,6 @@ def parse_vocab(data: dict[str, Any]) -> Vocab:
 def load_vocab(path: Path) -> Vocab:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as e:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
         raise VocabError(f"無法讀取 {path}：{e}") from None
     return parse_vocab(data)

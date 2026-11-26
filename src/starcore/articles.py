@@ -8,12 +8,16 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from starcore.render import images
 from starcore.vocab import Vocab
 
 REQUIRED = ("title", "summary", "discovered", "repo", "tags", "rating", "source")
 OPTIONAL = ("homepage", "source_url")
 TAGS_MIN, TAGS_MAX = 3, 5
 SUMMARY_MAX = 60
+TITLE_MAX = 100
+# 這些欄位的值顯示在網站上；值裡的「空白 + #」會被當成註解截掉，所以不接受。
+NO_COMMENT = ("title", "summary")
 
 # GitHub 的 owner 與 repo 名稱只含這些字元。
 _SEGMENT = re.compile(r"[A-Za-z0-9_.-]+")
@@ -68,6 +72,8 @@ def parse_front_matter(text: str) -> tuple[dict[str, FieldValue], str]:
         if not m:
             raise ArticleError(f"第 {no} 行格式不對：{raw!r}")
         key, value = m.groups()
+        if key in NO_COMMENT and line != raw.strip():
+            raise ArticleError(f"{key} 不能含「空白 + #」，# 之後會被當成註解")
         if key in fields:
             raise ArticleError(f"欄位 {key} 重複")
         if value.startswith("["):
@@ -105,8 +111,11 @@ def validate(fields: dict[str, FieldValue], path_repo: str, vocab: Vocab, body: 
         date.fromisoformat(discovered)
     except ValueError:
         errors.append(f"discovered 不是 YYYY-MM-DD：{discovered}")
+    if len(scalar["title"]) > TITLE_MAX:
+        errors.append(f"title 超過 {TITLE_MAX} 字")
     if len(scalar["summary"]) > SUMMARY_MAX:
         errors.append(f"summary 超過 {SUMMARY_MAX} 字")
+    errors += [f"內文不支援圖片：{src}" for src in images(body)]
 
     raw_tags = fields["tags"]
     tags = raw_tags if isinstance(raw_tags, list) else [raw_tags]
@@ -148,20 +157,26 @@ def validate(fields: dict[str, FieldValue], path_repo: str, vocab: Vocab, body: 
 
 
 def load_articles(root: Path, vocab: Vocab) -> tuple[list[Article], list[str]]:
-    """讀取 root 底下所有 .md，回傳 (通過驗證的文章, 錯誤訊息)。有錯誤時不應輸出網站。"""
+    """讀取 root/<owner>/<name>.md，回傳 (通過驗證的文章, 錯誤訊息)。有錯誤時不應輸出網站。
+
+    root 底下除了 .gitkeep，每個檔案都必須是合法路徑的文章。
+    """
+    if not root.is_dir():
+        return [], [f"{root} 不是目錄"]
     articles: list[Article] = []
     errors: list[str] = []
-    for path in sorted(root.rglob("*.md")):
+    for path in sorted(p for p in root.rglob("*") if p.is_file() and p.name != ".gitkeep"):
         rel = path.relative_to(root)
-        if len(rel.parts) != 2:
-            errors.append(f"{path}：文章必須放在 {root}/<owner>/<name>.md")
+        if path.suffix != ".md" or len(rel.parts) != 2:
+            errors.append(f"{path}：文章必須是 {root}/<owner>/<name>.md")
             continue
         owner, name = rel.parts[0], path.stem
         if not (valid_segment(owner) and valid_segment(name)):
             errors.append(f"{path}：路徑只能用英數、_、.、-")
             continue
         try:
-            fields, body = parse_front_matter(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8-sig")
+            fields, body = parse_front_matter(text)
             articles.append(validate(fields, f"{owner}/{name}", vocab, body))
         except ArticleError as e:
             errors.append(f"{path}：{e}")

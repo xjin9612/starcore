@@ -4,6 +4,7 @@
 #   CI 檢查兩者一致。
 # 標籤規則：每篇 3 到 5 個，且必須有一個 required = true 的分類（程式語言 & 框架）。
 # 「熱門」與「已封存」由網站自動判斷，不列在這裡。
+# key 與 tag 只能用小寫英數與 -。未知的鍵、重複的 key 或 label 會讓建置失敗。
 
 # 推薦程度，由高到低。key 是網址與 JSON 用的代碼，label 是文章裡寫的值。
 ratings = [
@@ -13,7 +14,7 @@ ratings = [
   { key = "watch", label = "觀望", label_en = "Watching", desc = "有潛力但還不成熟，或有疑慮", desc_en = "Promising but immature, or has concerns" },
 ]
 
-# 文章來源。
+# 文章來源。key 是 JSON 用的代碼，label 是文章裡寫的值。
 sources = [
   { key = "community", label = "社群", label_en = "Community" },
   { key = "starstrata", label = "starstrata", label_en = "starstrata" },
