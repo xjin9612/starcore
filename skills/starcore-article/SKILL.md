@@ -41,7 +41,7 @@ source_url: https://…          # 來源網址，沒有就省略這一行
 <!-- sync:start ratings -->
 ## 推薦程度
 
-欄位 `rating` 四選一，由高到低：
+欄位 `rating` 擇一，由高到低：
 
 | 值 | 意思 |
 |---|---|

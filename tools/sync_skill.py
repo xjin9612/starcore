@@ -2,47 +2,54 @@
 
 SKILL.md 裡 <!-- sync:start X --> 與 <!-- sync:end X --> 之間的內容由這支程式產生，手改會被覆蓋。
 
-    python tools/sync_skill.py          # 更新 SKILL.md
-    python tools/sync_skill.py --check  # 只檢查是否一致，不一致時結束碼 1（CI 用）
+    uv run python tools/sync_skill.py          # 更新 SKILL.md
+    uv run python tools/sync_skill.py --check  # 只檢查是否一致，不一致時結束碼 1（CI 用）
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
-import tomllib
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+
+from starcore.articles import TAGS_MAX, TAGS_MIN
+from starcore.vocab import Vocab, VocabError, load_vocab
 
 ROOT = Path(__file__).resolve().parent.parent
 TAGS = ROOT / "tags.toml"
 SKILL = ROOT / "skills" / "starcore-article" / "SKILL.md"
 
 
-def blocks(vocab: dict[str, Any]) -> dict[str, str]:
-    r = ["## 推薦程度", "", "欄位 `rating` 四選一，由高到低：", "", "| 值 | 意思 |", "|---|---|"]
-    r += [f"| {x['label']} | {x['desc']} |" for x in vocab["ratings"]]
-    labels = "、".join(x["label"] for x in vocab["sources"])
+def cell(text: str) -> str:
+    """Markdown 表格的儲存格：跳脫 |。"""
+    return text.replace("|", "\\|")
+
+
+def blocks(vocab: Vocab) -> dict[str, str]:
+    r = ["## 推薦程度", "", "欄位 `rating` 擇一，由高到低：", "", "| 值 | 意思 |", "|---|---|"]
+    r += [f"| {cell(x.label)} | {cell(x.desc)} |" for x in vocab.ratings]
+    labels = "、".join(x.label for x in vocab.sources)
     s = ["## 來源", "", f"欄位 `source` 擇一：{labels}。"]
-    req = [c["label"] for c in vocab["category"] if c.get("required")]
     t = [
         "## Tag 總綱",
         "",
         "### 規則（必須遵守）",
         "",
-        f"1. 每篇必須包含一個「{'」或「'.join(req)}」標籤。",
-        "2. 每篇 3 到 5 個標籤。",
+        f"1. 每篇必須包含一個「{'」或「'.join(vocab.required_labels)}」標籤。",
+        f"2. 每篇 {TAGS_MIN} 到 {TAGS_MAX} 個標籤。",
         "3. 組合：技術類別 + 項目類型 + 狀態 + 其他（選填）。",
         "4. 「熱門」與「已封存」由網站自動判斷，不要寫進 tags。",
     ]
-    for c in vocab["category"]:
-        title = f"### {c['label']}" + ("（必選一個）" if c.get("required") else "")
+    for c in vocab.categories:
+        title = f"### {c.label}" + ("（必選一個）" if c.required else "")
         t += ["", title, "", "| 標籤 | 說明 |", "|---|---|"]
-        t += [f"| `{x['tag']}` | {x['desc']} |" for x in c["tags"]]
+        t += [f"| `{x.tag}` | {cell(x.desc)} |" for x in c.tags]
     return {"ratings": "\n".join(r), "sources": "\n".join(s), "tags": "\n".join(t)}
 
 
-def render(text: str, vocab: dict[str, Any]) -> str:
+def render(text: str, vocab: Vocab) -> str:
     for name, body in blocks(vocab).items():
         pat = re.compile(rf"(<!-- sync:start {name} -->\n)(.*?)(<!-- sync:end {name} -->)", re.S)
         m = pat.search(text)
@@ -52,14 +59,22 @@ def render(text: str, vocab: dict[str, Any]) -> str:
     return text
 
 
-def main(argv: list[str]) -> int:
-    vocab = tomllib.loads(TAGS.read_text(encoding="utf-8"))
+def main(argv: Sequence[str]) -> int:
+    parser = argparse.ArgumentParser(description="從 tags.toml 更新 SKILL.md 的同步區塊")
+    parser.add_argument("--check", action="store_true", help="只檢查是否一致，不寫檔")
+    args = parser.parse_args(argv)
+    try:
+        vocab = load_vocab(TAGS)
+    except VocabError as e:
+        print(e, file=sys.stderr)
+        return 2
     old = SKILL.read_text(encoding="utf-8")
     new = render(old, vocab)
-    if "--check" in argv:
+    if args.check:
         if new != old:
             print(
-                "SKILL.md 與 tags.toml 不一致，請執行 python tools/sync_skill.py", file=sys.stderr
+                "SKILL.md 與 tags.toml 不一致，請執行 uv run python tools/sync_skill.py",
+                file=sys.stderr,
             )
             return 1
         return 0
