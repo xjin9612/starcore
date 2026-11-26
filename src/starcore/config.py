@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 LOCALES = ("zh-TW", "en")
+
+# 網址會原樣寫進 HTML 屬性與 Telegram 訊息。
+_UNSAFE = re.compile(r"[\s<>\"'`\\]")
 
 
 class ConfigError(ValueError):
@@ -45,12 +50,22 @@ class _Section:
         return value
 
     def get_url(self, key: str) -> str:
-        """https:// 開頭的網址或空字串，回傳時補上結尾的 /。"""
+        """https:// 網址或空字串，回傳時補上結尾的 /。不可含 ? 與 #：呼叫端會在後面接路徑與路由。"""
         value = self.get_str(key, allow_empty=True).strip()
         if not value:
             return ""
-        if not value.startswith("https://"):
-            raise ConfigError(f"{self._name}.{key}: 必須是空字串或 https:// 開頭的網址")
+        parts = urlsplit(value)
+        if (
+            parts.scheme != "https"
+            or not parts.hostname
+            or "?" in value
+            or "#" in value
+            or _UNSAFE.search(value)
+        ):
+            raise ConfigError(
+                f"{self._name}.{key}: 必須是空字串或 https:// 網址，"
+                "不可含空白、引號、<、>、\\、?、#"
+            )
         return value if value.endswith("/") else value + "/"
 
     def finish(self) -> None:
@@ -83,6 +98,6 @@ def parse_config(data: dict[str, Any]) -> Config:
 def load_config(path: Path) -> Config:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as e:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
         raise ConfigError(f"無法讀取 {path}：{e}") from None
     return parse_config(data)
