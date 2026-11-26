@@ -9,7 +9,9 @@ permissions:
   contents: read
 
 env:
-  UV_VERSION: "0.13.10"
+  # 固定 SHA 的 setup-uv 內建 uv 各版本的 checksum，require-checksums 讓不在清單裡的版本直接失敗。
+  # Dependabot 不會更新這個值；升級 setup-uv 後再改成它支援的版本。
+  UV_VERSION: "0.13.9"
 
 jobs:
   test:
@@ -19,9 +21,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
+          require-checksums: true
       # tests/test_i18n.py 用 node 讀取 web/i18n.js。
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -38,7 +41,7 @@ jobs:
         run: uv run mypy
       - name: pytest
         run: uv run pytest
-      # 文章有錯誤時列出每篇的每個錯誤，結束碼 2。
+      # pytest 只用 tests/fixtures/ 的示意文章，這一步驗證 articles/ 的真實文章。
       - name: 建置網站
         run: uv run starcore site
 
@@ -49,9 +52,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
+          require-checksums: true
       - name: 安裝相依套件
         run: uv sync --locked
       # 瀏覽器由 Playwright 自己下載，不在 uv.lock 的 hash 驗證範圍內。

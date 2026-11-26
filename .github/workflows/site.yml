@@ -12,19 +12,50 @@ on:
 permissions:
   contents: read
 
-# 同時只允許一個執行，後到的排隊等待，不取消進行中的部署。
+# 同時只允許一個執行，其餘依序排隊（最多 100 個），不取消進行中的部署。
 concurrency:
   group: site
   cancel-in-progress: false
+  queue: max
 
 env:
-  UV_VERSION: "0.13.10"
+  # 固定 SHA 的 setup-uv 內建 uv 各版本的 checksum，require-checksums 讓不在清單裡的版本直接失敗。
+  # Dependabot 不會更新這個值；升級 setup-uv 後再改成它支援的版本。
+  UV_VERSION: "0.13.9"
 
 jobs:
-  # push 時只查還沒有資料的新文章；排程與手動執行時查全部文章。
-  meta:
+  # 程式檢查失敗時不更新 repo_meta.json，也不部署。瀏覽器測試只在 CI 跑。
+  check:
     # repo_meta.json 與網站只屬於 main，從其他分支手動執行時不做任何事。
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          require-checksums: true
+      # tests/test_i18n.py 用 node 讀取 web/i18n.js。
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: 安裝相依套件
+        run: uv sync --locked
+      - name: 檢查
+        run: |
+          uv run python tools/sync_skill.py --check
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run mypy
+          uv run pytest
+
+  # push 時只查新文章，新文章部署時就有 repo 資訊；其餘 repo 由每日排程更新。
+  meta:
+    needs: check
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -34,9 +65,10 @@ jobs:
         with:
           # 取分支最新的 commit，排隊的執行才看得到先前已 push 的資料。
           ref: ${{ github.ref_name }}
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
+          require-checksums: true
       - name: 安裝相依套件
         run: uv sync --locked --no-dev
       - name: 抓取 repo 資訊
@@ -74,13 +106,13 @@ jobs:
       - name: 抓取結果
         if: ${{ !cancelled() && steps.fetch.outcome == 'failure' }}
         run: |
-          echo "::error::抓取 repo 資訊失敗，部分 repo 沿用先前的資料"
+          echo "::error::抓取 repo 資訊沒有完全成功，原因見「抓取 repo 資訊」步驟的輸出"
           exit 1
 
   build:
     # repo 資訊抓取或 push 失敗時，網站仍用 main 上現有的資料照常部署。
-    needs: meta
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    needs: [check, meta]
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -88,9 +120,10 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
+          require-checksums: true
       - name: 安裝相依套件
         run: uv sync --locked --no-dev
       - name: 建置網站
@@ -129,9 +162,10 @@ jobs:
           # 需要 push 之前的 commit 才能比較出新增的文章。
           fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
+          require-checksums: true
       - name: 安裝相依套件
         run: uv sync --locked --no-dev
       - name: 通知新文章
