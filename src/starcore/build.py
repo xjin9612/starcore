@@ -60,7 +60,7 @@ def _item(a: Article, meta: Mapping[str, Any], text: str, data: SiteData) -> dic
 
 
 def write_data(out: Path, data: SiteData) -> None:
-    """寫入 out 底下的 meta.json、tags.json、articles.json 與每篇文章的 JSON。"""
+    """out 是網站的 data/ 目錄。同名檔案會被覆寫，多出的舊檔不會刪除。"""
     articles = sorted(data.articles, key=lambda a: a.repo.lower())
     articles.sort(key=lambda a: a.discovered, reverse=True)
     items = []
@@ -103,7 +103,11 @@ def write_data(out: Path, data: SiteData) -> None:
         },
     )
 
-    fetched = [str(i["repo_meta"]["fetched_at"]) for i in items if i["repo_meta"].get("fetched_at")]
+    fetched = [
+        datetime.fromisoformat(i["repo_meta"]["fetched_at"])
+        for i in items
+        if i["repo_meta"].get("fetched_at")
+    ]
     write_json(
         out / "meta.json",
         {
@@ -111,7 +115,7 @@ def write_data(out: Path, data: SiteData) -> None:
             "ratings": {r.key: sum(1 for a in articles if a.rating == r.key) for r in v.ratings},
             "archived": sum(1 for i in items if i["repo_meta"].get("archived") is True),
             "latest": articles[0].discovered if articles else None,
-            "repo_meta_at": max(fetched) if fetched else None,
+            "repo_meta_at": max(fetched).isoformat() if fetched else None,
             "generated_at": data.generated_at.isoformat(timespec="seconds"),
             "locale": data.locale,
             "timezone": data.timezone,

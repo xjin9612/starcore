@@ -363,6 +363,16 @@ def test_site_data_files(tmp_path: Path, vocab: Vocab) -> None:
     assert set(lang["tags"][0]) == {"tag", "desc", "desc_en", "count"}
 
 
+def test_repo_meta_at_is_the_latest_time(tmp_path: Path, vocab: Vocab) -> None:
+    files = {"o/demo.md": GOOD, "p/demo.md": GOOD.replace("repo: o/demo", "repo: p/demo")}
+    meta = {
+        "o/demo": {"fetched_at": "2026-11-25T01:00:00+08:00"},
+        "p/demo": {"fetched_at": "2026-11-24T23:00:00+00:00"},
+    }
+    assert build(tmp_path, vocab, files, meta) == []
+    assert read(tmp_path / "out/meta.json")["repo_meta_at"] == "2026-11-24T23:00:00+00:00"
+
+
 def test_empty_site(tmp_path: Path, vocab: Vocab) -> None:
     write_data(tmp_path, SiteData([], vocab, {}, "zh-TW", "Asia/Taipei", NOW))
     meta = read(tmp_path / "meta.json")

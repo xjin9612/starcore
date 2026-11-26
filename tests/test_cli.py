@@ -217,9 +217,11 @@ def test_missing_repo_meta_marks_every_article(
 
 
 @pytest.mark.parametrize("text", ["[", '["a"]', '{"o/n": 1}'])
-def test_invalid_repo_meta_fails(repo: Path, text: str) -> None:
+def test_invalid_repo_meta_fails(repo: Path, text: str, caplog: pytest.LogCaptureFixture) -> None:
     (repo / "repo_meta.json").write_text(text, encoding="utf-8")
     assert main(["site"]) == 2
+    assert "無法讀取 repo_meta.json" in caplog.text
+    assert not (repo / "_site").exists()
 
 
 def test_invalid_config_fails(repo: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -306,7 +308,8 @@ def github(monkeypatch: pytest.MonkeyPatch) -> Callable[..., FakeGitHub]:
 def test_meta_fetches_every_article(
     repo: Path, github: Callable[..., FakeGitHub], caplog: pytest.LogCaptureFixture
 ) -> None:
-    (repo / "repo_meta.json").write_text('{"gone/repo": {"stars": 1}}', encoding="utf-8")
+    gone = {"missing": True, "fetched_at": "2026-11-24T00:00:00+00:00"}
+    (repo / "repo_meta.json").write_text(json.dumps({"gone/repo": gone}), encoding="utf-8")
     fake = github(missing={"example-org/legacy-sync"})
     assert main(["meta"]) == 0
     data = read(repo / "repo_meta.json")
@@ -351,6 +354,17 @@ def test_meta_requires_token_and_valid_articles(
     monkeypatch.setenv("GITHUB_TOKEN", " ")
     assert main(["meta"]) == 2
     assert fake.queried == [] and (repo / "repo_meta.json").read_text(encoding="utf-8") == before
+
+
+def test_meta_with_invalid_repo_meta_changes_nothing(
+    repo: Path, github: Callable[..., FakeGitHub], caplog: pytest.LogCaptureFixture
+) -> None:
+    fake = github()
+    (repo / "repo_meta.json").write_text('{"o/n": {"stars": "x"}}', encoding="utf-8")
+    assert main(["meta"]) == 2
+    assert "無法讀取 repo_meta.json" in caplog.text
+    assert fake.queried == []
+    assert (repo / "repo_meta.json").read_text(encoding="utf-8") == '{"o/n": {"stars": "x"}}'
 
 
 def test_site_marks_starstrata_tracking_and_trending(

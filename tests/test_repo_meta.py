@@ -96,12 +96,45 @@ def test_other_node_errors_and_bad_nodes_fail_only_that_repo() -> None:
 
 
 @pytest.mark.parametrize(
+    "change",
+    [
+        {"licenseInfo": "MIT"},
+        {"licenseInfo": {"spdxId": 1}},
+        {"primaryLanguage": ["C"]},
+        {"stargazerCount": "many"},
+        {"stargazerCount": True},
+        {"stargazerCount": -1},
+        {"isArchived": "no"},
+        {"pushedAt": 1},
+        {"pushedAt": "yesterday"},
+        {"nameWithOwner": None},
+    ],
+)
+def test_malformed_node_fails_only_that_repo(change: dict[str, Any]) -> None:
+    data = {"r0": node(**change), "r1": node(nameWithOwner="o/b")}
+    result = fetch(client(Fake(reply(data))), ["o/a", "o/b"], AT, TPE)
+    assert result.failed == ["o/a"] and list(result.entries) == ["o/b"]
+
+
+def test_malformed_error_entries_are_ignored() -> None:
+    errors: list[Any] = [{"type": "NOT_FOUND", "path": "r0"}, {"type": "NOT_FOUND", "path": [0]}]
+    result = fetch(client(Fake(reply({"r0": None}, errors))), ["o/a"], AT, TPE)
+    assert result.failed == ["o/a"] and result.entries == {}
+
+
+@pytest.mark.parametrize(
     "response",
     [
         Response(502, b""),
         Response(401, b'{"message": "Bad credentials"}'),
         Response(200, b"<html>"),
         Response(200, b'{"errors": [{"message": "rate limited"}]}'),
+        Response(200, b"[1]"),
+        Response(200, b'"oops"'),
+        Response(200, b'{"data": null, "errors": null}'),
+        Response(200, b'{"errors": ["boom"]}'),
+        Response(200, b'{"data": {"r0": null}, "errors": ["boom"]}'),
+        Response(200, b'{"data": {"r0": null}, "errors": {"message": "x"}}'),
     ],
 )
 def test_failed_batch_does_not_stop_the_next(response: Response) -> None:
@@ -126,15 +159,52 @@ def test_merge_keeps_previous_data_for_failed_repos_and_drops_removed_articles()
     assert merged == {"o/a": {"stars": 10}, "o/b": {"stars": 2}, "o/new": {"missing": True}}
 
 
+FOUND = {
+    "stars": 1,
+    "language": "C",
+    "license": None,
+    "pushed_at": "2026-11-24",
+    "archived": False,
+    "fetched_at": AT,
+}
+
+
 def test_save_and_load(tmp_path: Path) -> None:
     path = tmp_path / "repo_meta.json"
     assert repo_meta.load(path) == {}
-    repo_meta.save(path, {"b/b": {"z": 1, "a": "中"}, "a/a": {}})
-    assert (
-        path.read_text(encoding="utf-8")
-        == '{\n "a/a": {},\n "b/b": {\n  "a": "中",\n  "z": 1\n }\n}\n'
-    )
-    assert repo_meta.load(path) == {"a/a": {}, "b/b": {"z": 1, "a": "中"}}
-    path.write_text("[]", encoding="utf-8")
-    with pytest.raises(ValueError, match="必須是"):
+    data = {"b/b": FOUND, "a/a": {"missing": True, "fetched_at": AT}}
+    repo_meta.save(path, data)
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith('{\n "a/a": {\n  "fetched_at"') and text.endswith("\n }\n}\n")
+    assert repo_meta.load(path) == data
+
+
+def test_fixture_repo_meta_is_valid() -> None:
+    assert len(repo_meta.load(FIXTURES / "repo_meta.json")) == 10
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ([], "必須是 {owner/name: {...}} 的物件"),
+        ({"nginx": FOUND}, "nginx：鍵必須是 owner/name"),
+        ({"o/a": 1}, "o/a：必須是物件"),
+        ({"o/a": FOUND | {"stars": "abc"}}, "stars 必須是非負整數"),
+        ({"o/a": FOUND | {"stars": True}}, "stars 必須是非負整數"),
+        ({"o/a": FOUND | {"archived": "yes"}}, "archived 必須是 true 或 false"),
+        ({"o/a": FOUND | {"language": 1}}, "language 與 license 必須是字串或 null"),
+        ({"o/a": FOUND | {"pushed_at": "2026/11/24"}}, "pushed_at 必須是 YYYY-MM-DD"),
+        ({"o/a": FOUND | {"fetched_at": 123}}, "fetched_at 必須是含時區的 ISO 8601 時間"),
+        ({"o/a": FOUND | {"fetched_at": "2026-11-25T00:00:00"}}, "fetched_at 必須是含時區"),
+        ({"o/a": FOUND | {"extra": 1}}, "欄位必須是"),
+        ({"o/a": {k: v for k, v in FOUND.items() if k != "stars"}}, "欄位必須是"),
+        ({"o/a": {"missing": False, "fetched_at": AT}}, "missing 格式不對"),
+        ({"o/a": {"missing": True, "fetched_at": AT, "stars": 1}}, "missing 格式不對"),
+    ],
+)
+def test_load_rejects_malformed_entries(tmp_path: Path, data: Any, message: str) -> None:
+    path = tmp_path / "repo_meta.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError) as e:
         repo_meta.load(path)
+    assert message in str(e.value)

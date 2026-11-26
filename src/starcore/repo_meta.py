@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -33,6 +34,11 @@ log = logging.getLogger(__name__)
 
 type Meta = dict[str, Any]
 
+_REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_FOUND_KEYS = {"stars", "language", "license", "pushed_at", "archived", "fetched_at"}
+_MISSING_KEYS = {"missing", "fetched_at"}
+
 
 @dataclass
 class FetchResult:
@@ -60,17 +66,35 @@ def _query(repos: Sequence[str]) -> tuple[str, dict[str, str]]:
     return f"query({', '.join(params)}) {{ {' '.join(parts)} }}", variables
 
 
+def _name(value: Any, key: str) -> str | None:
+    """{key: 字串} 或 null 取出字串；其他形狀丟出 ValueError。"""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or not isinstance(value.get(key), str | None):
+        raise ValueError(f"{key} 格式不對")
+    return value.get(key)
+
+
 def _meta(node: Mapping[str, Any], fetched_at: str, tz: ZoneInfo) -> Meta:
-    pushed = node.get("pushedAt")
-    license_id = (node.get("licenseInfo") or {}).get("spdxId")
+    """GraphQL 的 repository 節點轉成 repo_meta.json 的條目。欄位型別不對時丟出 ValueError。"""
+    stars, archived, pushed = (
+        node.get("stargazerCount"),
+        node.get("isArchived"),
+        node.get("pushedAt"),
+    )
+    if type(stars) is not int or stars < 0 or not isinstance(archived, bool):
+        raise ValueError("stargazerCount 或 isArchived 格式不對")
+    if not isinstance(node.get("nameWithOwner"), str) or not isinstance(pushed, str | None):
+        raise ValueError("nameWithOwner 或 pushedAt 格式不對")
+    license_id = _name(node.get("licenseInfo"), "spdxId")
     return {
-        "stars": node["stargazerCount"],
-        "language": (node.get("primaryLanguage") or {}).get("name"),
+        "stars": stars,
+        "language": _name(node.get("primaryLanguage"), "name"),
         "license": None if license_id in (None, NO_ASSERTION) else license_id,
         "pushed_at": (
             datetime.fromisoformat(pushed).astimezone(tz).date().isoformat() if pushed else None
         ),
-        "archived": node["isArchived"],
+        "archived": archived,
         "fetched_at": fetched_at,
     }
 
@@ -90,9 +114,9 @@ class GitHubClient:
         self._sleep = sleep
 
     def graphql(self, query: str, variables: Mapping[str, Any]) -> dict[str, Any]:
-        """回傳回應的 JSON（含 data 與 errors）。
+        """回傳回應的 JSON：data 是物件，errors 不存在或是物件陣列。
 
-        HTTP 不是 200、不是 JSON 或沒有 data 時丟出 GraphQLError。
+        HTTP 不是 200、不是 JSON 或不符合上述形狀時丟出 GraphQLError。
         """
         request = post_json(GRAPHQL_URL, {"query": query, "variables": variables}, self._headers)
         try:
@@ -105,8 +129,15 @@ class GitHubClient:
             body = response.json()
         except ValueError:
             raise GraphQLError("回應不是 JSON") from None
-        if not isinstance(body, dict) or not isinstance(body.get("data"), dict):
-            messages = [str(e.get("message")) for e in (body or {}).get("errors", [])]
+        if not isinstance(body, dict):
+            raise GraphQLError("回應不是 JSON 物件")
+        errors = body.get("errors")
+        if errors is not None and not (
+            isinstance(errors, list) and all(isinstance(e, dict) for e in errors)
+        ):
+            raise GraphQLError("回應的 errors 格式不對")
+        if not isinstance(body.get("data"), dict):
+            messages = [str(e.get("message")) for e in errors or []]
             raise GraphQLError("沒有 data：" + "；".join(messages)[:200])
         return body
 
@@ -124,8 +155,8 @@ def fetch(client: GitHubClient, repos: Sequence[str], fetched_at: str, tz: ZoneI
             continue
         errors: dict[str, str] = {}
         for error in body.get("errors") or []:
-            path = error.get("path") or []
-            if path and isinstance(path[0], str):
+            path = error.get("path")
+            if isinstance(path, list) and path and isinstance(path[0], str):
                 errors.setdefault(path[0], str(error.get("type") or error.get("message")))
         for i, repo in enumerate(batch):
             alias = f"r{i}"
@@ -147,13 +178,46 @@ def fetch(client: GitHubClient, repos: Sequence[str], fetched_at: str, tz: ZoneI
     return result
 
 
+def _entry_error(repo: Any, entry: Any) -> str | None:
+    if not isinstance(repo, str) or not _REPO.fullmatch(repo):
+        return "鍵必須是 owner/name"
+    if not isinstance(entry, dict):
+        return "必須是物件"
+    fetched_at = entry.get("fetched_at")
+    try:
+        if not isinstance(fetched_at, str) or datetime.fromisoformat(fetched_at).tzinfo is None:
+            raise ValueError
+    except ValueError:
+        return "fetched_at 必須是含時區的 ISO 8601 時間"
+    if "missing" in entry:
+        return (
+            None if set(entry) == _MISSING_KEYS and entry["missing"] is True else "missing 格式不對"
+        )
+    if set(entry) != _FOUND_KEYS:
+        return f"欄位必須是 {', '.join(sorted(_FOUND_KEYS))}"
+    stars, pushed = entry["stars"], entry["pushed_at"]
+    if type(stars) is not int or stars < 0:
+        return "stars 必須是非負整數"
+    if not isinstance(entry["archived"], bool):
+        return "archived 必須是 true 或 false"
+    if not all(isinstance(entry[k], str | None) for k in ("language", "license")):
+        return "language 與 license 必須是字串或 null"
+    if pushed is not None and not (isinstance(pushed, str) and _DATE.fullmatch(pushed)):
+        return "pushed_at 必須是 YYYY-MM-DD 或 null"
+    return None
+
+
 def load(path: Path) -> dict[str, Meta]:
-    """檔案不存在時回傳空的 dict。格式不對時丟出 ValueError。"""
+    """檔案不存在時回傳空的 dict。格式不對時丟出 ValueError，訊息含第一個出錯的 repo。"""
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not all(isinstance(v, dict) for v in data.values()):
+    if not isinstance(data, dict):
         raise ValueError(f"{path} 必須是 {{owner/name: {{...}}}} 的物件")
+    for repo, entry in data.items():
+        error = _entry_error(repo, entry)
+        if error:
+            raise ValueError(f"{repo}：{error}")
     return data
 
 

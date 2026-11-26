@@ -33,7 +33,7 @@ class UsageError(Exception):
 
 
 def load_repo_meta(path: Path) -> dict[str, dict[str, Any]]:
-    """檔案不存在時記警告並回傳空的 dict。"""
+    """檔案不存在時記警告並回傳空的 dict；讀不到或格式不對時丟出 UsageError。"""
     if not path.exists():
         log.warning("找不到 %s，所有文章都視為沒有 repo 資訊", path)
     try:

@@ -49,7 +49,10 @@ def urllib_transport(request: Request) -> Response:
         with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
             return Response(resp.status, resp.read())
     except urllib.error.HTTPError as e:
-        return Response(e.code, e.read())
+        try:
+            return Response(e.code, e.read())
+        except (OSError, ValueError, http.client.HTTPException) as read_error:
+            raise TransportError(type(read_error).__name__) from None
     except (OSError, ValueError, http.client.HTTPException) as e:
         raise TransportError(type(e).__name__) from None
 
