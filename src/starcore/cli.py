@@ -76,7 +76,8 @@ def cmd_site(args: argparse.Namespace, cfg: Config) -> int:
         starstrata_url=cfg.starstrata_url or None,
     )
     assets = [args.assets / "icon.svg", args.assets / SOCIAL_PREVIEW]
-    build_site(args.out, args.web, assets, cfg, data, detect_repo(os.environ, Path.cwd()))
+    repo = detect_repo(os.environ, Path.cwd())
+    build_site(args.out, args.web, assets, cfg, data, repo, sources=[args.articles])
     log.info("網站已產生到 %s：%d 篇文章", args.out, len(articles))
     return 0
 
@@ -158,7 +159,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tags", type=Path, default=Path("tags.toml"), help="詞彙清單")
     sub = parser.add_subparsers(dest="command", required=True)
     p_site = sub.add_parser("site", help="驗證文章並產生靜態網站")
-    p_site.add_argument("--out", type=Path, default=Path("_site"), help="輸出目錄，會先清空")
+    p_site.add_argument(
+        "--out", type=Path, default=Path("_site"), help="輸出目錄，整個換成新產生的網站"
+    )
     p_site.add_argument("--web", type=Path, default=Path("web"), help="前端靜態檔目錄")
     p_site.add_argument("--assets", type=Path, default=Path("assets"), help="icon 與分享圖目錄")
     p_site.add_argument(

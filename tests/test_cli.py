@@ -10,10 +10,12 @@ from typing import Any
 
 import pytest
 
-from starcore import repo_meta, starstrata
+from starcore import repo_meta, site, starstrata
 from starcore.cli import main
 from starcore.http import Request, Response
 from starcore.repo_meta import GitHubClient
+from starcore.site import MARKER
+from tests.support import STARSTRATA_URL, write_config
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -22,8 +24,8 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """在 tmp_path 準備一份 repo 的副本：設定、詞彙、前端、資產與示意文章。"""
-    for name in ("config.toml", "tags.toml"):
-        shutil.copyfile(ROOT / name, tmp_path / name)
+    write_config(tmp_path / "config.toml")
+    shutil.copyfile(ROOT / "tags.toml", tmp_path / "tags.toml")
     for name in ("web", "assets"):
         shutil.copytree(ROOT / name, tmp_path / name)
     shutil.copytree(FIXTURES / "articles", tmp_path / "articles")
@@ -90,11 +92,118 @@ def test_invalid_articles_fail_with_every_error(
     assert not (repo / "_site").exists()
 
 
-def test_site_refuses_to_clear_other_directories(repo: Path) -> None:
-    (repo / "out").mkdir()
-    (repo / "out" / "keep.txt").write_text("x", encoding="utf-8")
+def snapshot(path: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(path)): p.read_bytes() for p in path.rglob("*") if p.is_file()}
+
+
+def test_invalid_articles_keep_the_previous_site(repo: Path) -> None:
+    assert main(["site"]) == 0
+    before = snapshot(repo / "_site")
+    path = repo / "articles/nginx/nginx.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("rating: 必備", "rating: 五星"))
+    assert main(["site"]) == 2
+    assert snapshot(repo / "_site") == before
+
+
+@pytest.mark.parametrize(
+    "files",
+    [["keep.txt"], ["index.html"], ["data/x.json"], ["index.html", "data/x.json", "src/t.txt"]],
+)
+def test_site_refuses_to_clear_other_directories(
+    repo: Path, files: list[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    for name in files:
+        (repo / "out" / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / "out" / name).write_text("x", encoding="utf-8")
     assert main(["site", "--out", "out"]) == 2
-    assert (repo / "out" / "keep.txt").exists()
+    assert sorted(snapshot(repo / "out")) == sorted(files)
+    assert "不是 starcore 產生的網站" in caplog.text
+
+
+def test_site_output_must_be_a_real_directory(repo: Path) -> None:
+    (repo / "out").write_text("x", encoding="utf-8")
+    assert main(["site", "--out", "out"]) == 2
+    (repo / "real").mkdir()
+    (repo / "link").symlink_to(repo / "real", target_is_directory=True)
+    assert main(["site", "--out", "link"]) == 2
+    assert (repo / "out").read_text(encoding="utf-8") == "x" and not any((repo / "real").iterdir())
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["site", "--out", "web"],
+        ["site", "--out", "web/sub"],
+        ["site", "--out", "assets"],
+        ["site", "--out", "."],
+        ["site", "--out", "articles/x"],
+    ],
+)
+def test_site_output_must_not_overlap_inputs(
+    repo: Path, args: list[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    (repo / "web" / MARKER).touch()
+    (repo / "assets" / MARKER).touch()
+    before = snapshot(repo)
+    assert main(args) == 2
+    assert "重疊" in caplog.text
+    assert snapshot(repo) == before
+
+
+def test_empty_directory_and_previous_site_are_replaced(repo: Path) -> None:
+    (repo / "out").mkdir()
+    assert main(["site", "--out", "out"]) == 0
+    assert (repo / "out" / MARKER).is_file()
+    assert main(["site", "--out", "out"]) == 0
+    assert [p.name for p in repo.iterdir() if p.name.startswith(".out-")] == []
+
+
+def test_site_copies_web_subdirectories(repo: Path) -> None:
+    (repo / "web/fonts").mkdir()
+    (repo / "web/fonts/a.woff2").write_bytes(b"font")
+    (repo / "web/fonts/index.html").write_text("sub", encoding="utf-8")
+    assert main(["site"]) == 0
+    assert (repo / "_site/fonts/a.woff2").read_bytes() == b"font"
+    assert (repo / "_site/fonts/index.html").read_text(encoding="utf-8") == "sub"
+
+
+def test_failed_build_keeps_the_previous_site(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert main(["site"]) == 0
+    before = snapshot(repo / "_site")
+
+    def broken(*args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(site, "write_data", broken)
+    assert main(["site"]) == 2
+    assert "無法產生網站：disk full" in caplog.text
+    assert snapshot(repo / "_site") == before
+    assert [p.name for p in repo.iterdir() if p.name.startswith("._site-")] == []
+
+
+@pytest.mark.parametrize("missing", ["web/index.html", "assets/icon.svg"])
+def test_missing_frontend_files_keep_the_previous_site(
+    repo: Path, missing: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert main(["site"]) == 0
+    before = snapshot(repo / "_site")
+    (repo / missing).unlink()
+    assert main(["site"]) == 2
+    assert f"找不到 {missing}" in caplog.text
+    assert snapshot(repo / "_site") == before
+
+
+@pytest.mark.parametrize("articles", ["missing", "config.toml"])
+def test_articles_must_be_a_directory(
+    repo: Path, articles: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert main(["site"]) == 0
+    before = snapshot(repo / "_site")
+    assert main(["--articles", articles, "site"]) == 2
+    assert f"{articles} 不是目錄" in caplog.text
+    assert snapshot(repo / "_site") == before
 
 
 def test_missing_repo_meta_marks_every_article(
@@ -113,14 +222,18 @@ def test_invalid_repo_meta_fails(repo: Path, text: str) -> None:
     assert main(["site"]) == 2
 
 
-def test_invalid_config_or_tags_fail(repo: Path) -> None:
-    config = repo / "config.toml"
-    text = config.read_text(encoding="utf-8")
-    config.write_text(text.replace('locale = "zh-TW"', 'locale = "ja"'), encoding="utf-8")
+def test_invalid_config_fails(repo: Path, caplog: pytest.LogCaptureFixture) -> None:
+    write_config(repo / "config.toml", locale="ja")
     assert main(["site"]) == 2
-    config.write_text(text, encoding="utf-8")
+    assert "site.locale: 無效的值 'ja'" in caplog.text
+    assert not (repo / "_site").exists()
+
+
+def test_invalid_tags_fail(repo: Path, caplog: pytest.LogCaptureFixture) -> None:
     (repo / "tags.toml").write_text("ratings = []\n", encoding="utf-8")
     assert main(["site"]) == 2
+    assert "ratings 必須是非空的表格陣列" in caplog.text
+    assert not (repo / "_site").exists()
 
 
 def test_empty_articles_directory_builds_an_empty_site(repo: Path) -> None:
@@ -136,6 +249,8 @@ def test_repo_files_build(tmp_path: Path) -> None:
     args += ["--repo-meta", str(ROOT / "repo_meta.json"), "--tags", str(ROOT / "tags.toml")]
     args += ["site", "--out", str(tmp_path / "s"), "--web", str(ROOT / "web")]
     assert main([*args, "--assets", str(ROOT / "assets")]) == 0
+    count = len(list((ROOT / "articles").rglob("*.md")))
+    assert read(tmp_path / "s/data/meta.json")["count"] == count
 
 
 class FakeGitHub:
@@ -249,7 +364,7 @@ def test_site_marks_starstrata_tracking_and_trending(
         "obra/superpowers",
         "firecrawl/firecrawl",
     }
-    base = "https://xjin9612.github.io/starstrata/"
+    base = STARSTRATA_URL
     assert fake_starstrata.urls == [base + "data/search-index.json", base + "data/trending.json"]
     assert read(repo / "_site/data/meta.json")["starstrata_url"] == base
 
@@ -275,9 +390,7 @@ def test_site_reads_local_starstrata_files(repo: Path, fake_starstrata: FakeStar
 
 
 def test_site_without_starstrata_url(repo: Path, fake_starstrata: FakeStarstrata) -> None:
-    config = repo / "config.toml"
-    text = config.read_text(encoding="utf-8")
-    config.write_text(text.replace('url = "https://xjin9612.github.io/starstrata/"', 'url = ""'))
+    write_config(repo / "config.toml", starstrata_url="")
     assert main(["site"]) == 0
     assert fake_starstrata.urls == []
     assert read(repo / "_site/data/meta.json")["starstrata_url"] is None

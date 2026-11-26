@@ -21,6 +21,7 @@ def index() -> str:
 def test_fill_index() -> None:
     html = fill_index(index(), CFG, "me/site")
     assert '<html lang="en">' in html and "<!-- site:" not in html and "__" not in html
+    assert '<meta property="og:url" content="https://me.example/site/">' in html
     assert '<meta property="og:image" content="https://me.example/site/social-preview.png">' in html
     assert 'content="starcore: GitHub projects worth keeping' in html
     assert 'href="https://github.com/me/site"' in html and "<span>me/site</span>" in html
@@ -32,6 +33,12 @@ def test_fill_index_without_urls_or_repo() -> None:
     assert '<html lang="zh-Hant">' in html and "og:url" not in html and "og:image" not in html
     assert "gh-link" not in html and 'foot-link"' not in html and "__" not in html
     assert "值得收藏的 GitHub 項目" in html
+
+
+def test_site_url_is_escaped() -> None:
+    html = fill_index(index(), Config("en", "UTC", "https://me.example/a&b/", ""), None)
+    assert '<meta property="og:url" content="https://me.example/a&amp;b/">' in html
+    assert 'content="https://me.example/a&amp;b/social-preview.png"' in html
 
 
 def test_repo_name_is_escaped() -> None:

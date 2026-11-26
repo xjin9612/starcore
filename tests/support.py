@@ -1,0 +1,22 @@
+"""測試用的 config.toml。網址是測試專用的，不跟著 repo 的 config.toml 變動。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+SITE_URL = "https://me.example/starcore/"
+STARSTRATA_URL = "https://starstrata.example/"
+
+
+def write_config(
+    path: Path,
+    *,
+    locale: str = "zh-TW",
+    site_url: str = SITE_URL,
+    starstrata_url: str = STARSTRATA_URL,
+) -> None:
+    path.write_text(
+        f'[site]\nlocale = "{locale}"\ntimezone = "Asia/Taipei"\nurl = "{site_url}"\n\n'
+        f'[starstrata]\nurl = "{starstrata_url}"\n',
+        encoding="utf-8",
+    )

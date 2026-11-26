@@ -85,7 +85,7 @@ def _fill_block(text: str, start: str, end: str, values: Mapping[str, str] | Non
 
 
 def fill_index(text: str, cfg: Config, repo: str | None) -> str:
-    """填入 index.html 的內容。repo 為 None 時移除頁尾的 GitHub 連結。"""
+    """repo 為 None 時移除頁尾的 GitHub 連結；starstrata 網址是空字串時移除 starstrata 連結。"""
     text = re.sub(r"<html lang=\"[^\"]*\"", f'<html lang="{HTML_LANG[cfg.locale]}"', text, count=1)
     text = text.replace(META_MARK, _meta_tags(cfg), 1)
     repo_values = (
