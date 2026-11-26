@@ -8,7 +8,7 @@
  * ===================================================================== */
 const DATA_BASE = 'data/';
 const SKELETON_DELAY = 150;    // 載入超過這個毫秒數才顯示骨架，避免閃爍
-const RECENT_DAYS = 30;        // 「近 30 天新增」
+const RECENT_DAYS = 30;        // 「近 30 天新增」：本地日期的今天與前 29 天
 const RELATED_MAX = 3;         // 相關文章最多幾篇
 const MAX_RESULTS = 8;         // 搜尋下拉最多幾筆
 const STATUS_TAGS = new Set(['stable', 'beta', 'experimental']); // 狀態標籤不拿來算「相關」
@@ -28,13 +28,11 @@ function applyStaticText() {
 /* =====================================================================
  * 資料讀取
  * ===================================================================== */
-class NotFound extends Error {}
 const cache = new Map();
 
 function fetchJSON(path) {
   const url = DATA_BASE + path.split('/').map(encodeURIComponent).join('/') + '.json';
   return fetch(url, { cache: 'no-cache' }).then(r => {
-    if (r.status === 404) throw new NotFound(path);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return r.json();
   });
@@ -60,6 +58,11 @@ const fmt = n => Number(n).toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 86400000;
 const toMs = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+// YYYY-MM-DD 距離瀏覽器本地的今天幾天；未來的日期是負數
+function daysAgo(d) {
+  const now = new Date();
+  return (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - toMs(d)) / DAY;
+}
 const articleHref = repo => '#/a/' + repo.split('/').map(encodeURIComponent).join('/');
 const ghUrl = repo => 'https://github.com/' + repo.split('/').map(encodeURIComponent).join('/');
 // base 是 meta.starstrata_url，結尾一定是 /；路由與 starstrata 的 repo 詳細頁一致。
@@ -125,17 +128,18 @@ let currentRoute = null;
 let prevEntryId = null;
 
 // 列表的篩選寫在網址：#/?tags=react,ai&rating=must&sort=stars（預設值不寫）
+// 不認得的路徑（含沒有 repo 的 #/a/）視為沒有條件的列表，viewList 再把網址改成 #/。
 function parseRoute(hash = location.hash) {
   const raw = hash.replace(/^#\/?/, '');
   const qi = raw.indexOf('?');
-  const path = qi < 0 ? raw : raw.slice(0, qi);
-  const q = new URLSearchParams(qi < 0 ? '' : raw.slice(qi + 1));
+  const path = (qi < 0 ? raw : raw.slice(0, qi)).replace(/\/+$/, '');
   if (path.startsWith('a/')) {
     let repo;
     try { repo = path.slice(2).split('/').map(decodeURIComponent).join('/'); } catch (e) { repo = path.slice(2); }
     return { name: 'article', repo, hash };
   }
   if (path === 'tags') return { name: 'tags', hash };
+  const q = new URLSearchParams(path === '' && qi >= 0 ? raw.slice(qi + 1) : '');
   const tags = (q.get('tags') || '').split(',').map(s => s.trim()).filter(Boolean);
   return {
     name: 'list',
@@ -163,7 +167,7 @@ function routeLabel(r) {
 }
 function listConditions(r) {
   const parts = [];
-  if (r.rating !== 'all' && VOCAB?.rating[r.rating]) parts.push(VOCAB.rating[r.rating].name);
+  if (r.rating !== 'all' && VOCAB && Object.hasOwn(VOCAB.rating, r.rating)) parts.push(VOCAB.rating[r.rating].name);
   parts.push(...r.tags);
   return parts;
 }
@@ -191,7 +195,7 @@ function cardHtml(a, route) {
     m.archived ? `<span class="flag archived" title="${esc(t('flag.archivedTitle'))}">${t('flag.archived')}</span>` : '',
     a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
   ].join('');
-  return `<li><article class="card">
+  return `<li><article class="card" data-repo="${esc(a.repo)}">
     <div class="c-top">${ratingHtml(a.rating)}${m.missing ? '' : langHtml(m.language)}${m.stars != null ? `<span class="stars">${ICON.star}<span aria-hidden="true">${fmt(m.stars)}</span><span class="sr">${esc(t('stars.sr', { n: fmt(m.stars) }))}</span></span>` : ''}${flags ? `<span class="flags">${flags}</span>` : ''}</div>
     <h3 class="name"><a href="${articleHref(a.repo)}">${esc(a.title)}</a></h3>
     <div class="repo-name">${esc(a.repo)}</div>
@@ -201,8 +205,9 @@ function cardHtml(a, route) {
   </article></li>`;
 }
 
-function emptyHtml(kind, title, text, action = '') {
-  // 插圖：error 是錯開的斷層；其他是地層上的一截岩芯（starcore 的 icon 語彙）
+// pageTitle：狀態佔滿整頁時為 true，標題改用可接收焦點的頁面 h2
+function emptyHtml(kind, title, text, action = '', pageTitle = false) {
+  // 插圖：error 是錯開的斷層；filter 只有地層；其他在地層上加一截岩芯。
   const G = ['#fde68a', '#fbbf24', '#f59e0b', '#b45309'];
   const art = kind === 'error'
     ? `<path d="M0 50 L58 47 L58 55 L0 58 Z" fill="${G[0]}"/><path d="M0 58 L58 55 L58 63 L0 66 Z" fill="${G[1]}"/><path d="M0 66 L58 63 L58 71 L0 73 Z" fill="${G[2]}"/><path d="M0 73 L58 71 L58 80 L0 80 Z" fill="${G[3]}"/>`
@@ -213,9 +218,9 @@ function emptyHtml(kind, title, text, action = '') {
       + '<polygon points="96,10 98.6,17 106,17.4 100.2,22 102.2,29.2 96,25 89.8,29.2 91.8,22 86,17.4 93.4,17" fill="#fbbf24"/>';
   return `<div class="empty" role="status">
     <svg width="120" height="80" viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="10" fill="#0f172a"/>${art}</svg>
-    <h3>${title}</h3><p>${text}</p>${action}</div>`;
+    ${pageTitle ? `<h2 tabindex="-1">${title}</h2>` : `<h3>${title}</h3>`}<p>${text}</p>${action}</div>`;
 }
-const errorHtml = () => emptyHtml('error', t('error.title'), t('error.text'), `<button type="button" class="btn" data-retry>${t('error.retry')}</button>`);
+const errorHtml = () => emptyHtml('error', t('error.title'), t('error.text'), `<button type="button" class="btn" data-retry>${t('error.retry')}</button>`, true);
 
 /* ===== 載入骨架 ===== */
 const skCards = n => `<ol class="grid" aria-hidden="true">${Array.from({ length: n }, () => `<li><div class="card sk-card">
@@ -240,8 +245,7 @@ function sortItems(items, sort) {
 }
 
 function kpisHtml(meta, items) {
-  const now = Date.now();
-  const recent = items.filter(a => now - toMs(a.discovered) <= RECENT_DAYS * DAY).length;
+  const recent = items.filter(a => { const d = daysAgo(a.discovered); return d >= 0 && d < RECENT_DAYS; }).length;
   const unit = t('kpi.unit') ? `<small>${t('kpi.unit')}</small>` : '';
   return `<dl class="kpis" aria-label="${t('kpis.label')}">
     <div class="kpi"><dt>${t('kpi.count')}</dt><dd>${fmt(meta.count)}${unit}</dd></div>
@@ -285,9 +289,10 @@ function filtersHtml(items, route) {
 
 async function viewList(route, meta, all) {
   // 網址裡不存在的標籤或推薦程度直接忽略，並把網址改回乾淨的寫法
-  route.tags = route.tags.filter(x => VOCAB.tagInfo[x]);
-  if (route.rating !== 'all' && !VOCAB.rating[route.rating]) route.rating = 'all';
-  if (listHash(route) !== location.hash && (location.hash === '' || location.hash.startsWith('#/?') || location.hash === '#/')) history.replaceState(history.state, '', listHash(route));
+  route.tags = route.tags.filter(x => Object.hasOwn(VOCAB.tagInfo, x));
+  if (route.rating !== 'all' && !Object.hasOwn(VOCAB.rating, route.rating)) route.rating = 'all';
+  // 讀取資料期間網址已換成別頁時不改
+  if (location.hash === route.hash && listHash(route) !== route.hash) history.replaceState(history.state, '', listHash(route));
   const head = `<div class="view-head"><h2 tabindex="-1">${t('list.title')}</h2><p>${t('list.desc')}</p></div>`;
   if (!all.length) return kpisHtml(meta, all) + head + emptyHtml('quiet', t('empty.zero'), t('empty.zeroText'));
   const list = sortItems(filterItems(all, route), route.sort);
@@ -320,7 +325,7 @@ function backHtml() {
 
 async function viewArticle(route, meta, all) {
   const a = all.find(x => x.repo.toLowerCase() === route.repo.toLowerCase());
-  if (!a) return backHtml() + emptyHtml('quiet', t('article.notFound'), t('article.notFoundText', { name: `<b>${esc(route.repo)}</b>` }), `<a class="btn" href="#/">${t('article.toList')}</a>`);
+  if (!a) return backHtml() + emptyHtml('quiet', t('article.notFound'), t('article.notFoundText', { name: `<b>${esc(route.repo)}</b>` }), `<a class="btn" href="#/">${t('article.toList')}</a>`, true);
   route.title = a.title;
   const doc = await getData('articles/' + a.repo);
   const m = a.repo_meta || {};
@@ -426,7 +431,7 @@ async function render(mode = 'update') {
     if (token !== renderToken) return;
     clearTimeout(skTimer);
     console.error(e);
-    view.innerHTML = errorHtml();
+    view.innerHTML = (route.name === 'article' ? backHtml() : '') + errorHtml();
     view.removeAttribute('aria-busy');
     $('#live').textContent = t('live.failed');
   }
@@ -478,14 +483,21 @@ document.addEventListener('click', e => {
   if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) entry().focusHref = a.getAttribute('href');
 }, true);
 
-// 目錄連結：只捲動到段落，不改變 hash 路由
+// 頁面內的 #段落 連結（目錄、文章內文）：只捲動到段落，不改變 hash 路由
 document.addEventListener('click', e => {
-  const a = e.target.closest('a[data-toc]');
+  const a = e.target.closest('#view a[href^="#"]:not([href^="#/"])');
   if (!a) return;
   e.preventDefault();
-  const h = document.getElementById(a.dataset.toc);
+  let id = a.dataset.toc;
+  if (id === undefined) {
+    id = a.getAttribute('href').slice(1);
+    try { id = decodeURIComponent(id); } catch (err) {}
+  }
+  const h = document.getElementById(id);
   if (h) { h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
 });
+// 跳到主要內容：#main 不是路由，只移動焦點
+$('.skip').addEventListener('click', e => { e.preventDefault(); $('#main').focus(); });
 
 let scrollTick = false;
 window.addEventListener('scroll', () => {
@@ -510,13 +522,22 @@ window.addEventListener('hashchange', e => {
 window.addEventListener('pagehide', () => { entry().scrollY = window.scrollY; saveStore(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { entry().scrollY = window.scrollY; saveStore(); } });
 
+// 列表頁：篩選寫進網址，不新增歷史紀錄；其他頁：開一個新的列表頁。
 function updateList(change, focusSel) {
-  // 篩選寫進網址但不新增歷史紀錄
   const r = currentRoute.name === 'list' ? { ...currentRoute, tags: [...currentRoute.tags] } : parseRoute('#/');
   change(r);
+  if (currentRoute.name !== 'list') { location.hash = listHash(r); return; }
   history.replaceState(history.state, '', listHash(r));
-  if (currentRoute.name !== 'list') { history.replaceState({ id: newId(), from: null }, '', listHash(r)); render('new'); return; }
   render('update').then(() => focusSel && $(focusSel)?.focus({ preventScroll: true }));
+}
+function setTagPanel(open) {
+  entry().tagPanel = open;
+  $('#tagPanel').hidden = !open;
+  const toggle = $('[data-tagpanel="toggle"]');
+  toggle.setAttribute('aria-expanded', String(open));
+  if (open) $('#tagPanel .tchip:not(:disabled)')?.focus();
+  else toggle.focus();
+  measureSticky();
 }
 
 document.addEventListener('click', e => {
@@ -527,30 +548,24 @@ document.addEventListener('click', e => {
   } else if (b.dataset.sort) {
     updateList(r => { r.sort = b.dataset.sort; }, `[data-sort="${b.dataset.sort}"]`);
   } else if (b.dataset.tag) {
-    const tag = b.dataset.tag, inPanel = !!b.closest('#tagPanel'), inCard = !!b.closest('.card');
+    const tag = b.dataset.tag, inPanel = !!b.closest('#tagPanel'), card = b.closest('.card');
     updateList(r => { r.tags = r.tags.includes(tag) ? r.tags.filter(x => x !== tag) : [...r.tags, tag]; },
-      inPanel ? `#tagPanel [data-tag="${CSS.escape(tag)}"]` : inCard ? `.card [data-tag="${CSS.escape(tag)}"]` : '[data-tagpanel="toggle"]');
+      inPanel ? `#tagPanel [data-tag="${CSS.escape(tag)}"]`
+        : card ? `.card[data-repo="${CSS.escape(card.dataset.repo)}"] [data-tag="${CSS.escape(tag)}"]` : '[data-tagpanel="toggle"]');
   } else if (b.hasAttribute('data-clear')) {
     updateList(r => { r.tags = []; r.rating = 'all'; }, '[data-rating="all"]');
   } else if (b.dataset.tagpanel) {
-    const open = b.dataset.tagpanel === 'toggle' ? !entry().tagPanel : false;
-    entry().tagPanel = open;
-    $('#tagPanel').hidden = !open;
-    $('[data-tagpanel="toggle"]').setAttribute('aria-expanded', String(open));
-    if (open) $('#tagPanel .tchip:not(:disabled)')?.focus();
-    else $('[data-tagpanel="toggle"]').focus();
-    measureSticky();
+    setTagPanel(b.dataset.tagpanel === 'toggle' ? !entry().tagPanel : false);
   } else if (b.hasAttribute('data-back')) {
     history.back();
   } else if (b.hasAttribute('data-retry')) {
     render('update');
   }
 });
+// 焦點在標籤面板或篩選列時，Esc 才關閉面板；搜尋框的 Esc 只關搜尋下拉
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && $('#tagPanel') && !$('#tagPanel').hidden && $('#tagPanel').contains(document.activeElement)) {
-    entry().tagPanel = false; $('#tagPanel').hidden = true;
-    const btn = $('[data-tagpanel="toggle"]'); btn.setAttribute('aria-expanded', 'false'); btn.focus();
-  }
+  const tp = $('#tagPanel'), el = document.activeElement;
+  if (e.key === 'Escape' && tp && !tp.hidden && (tp.contains(el) || $('#filters').contains(el))) setTagPanel(false);
 });
 
 /* =====================================================================
@@ -591,14 +606,15 @@ function loadIndex() {
     if (q.value.trim()) updateSearch();
   }, () => { idxState = 'error'; if (q.value.trim()) updateSearch(); });
 }
+// 在原字串上不分大小寫地找 term。toLowerCase 會改變部分字元的長度（例如 İ），小寫字串的位置不能拿來切原字串。
+const findTerm = (text, term) => new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu').exec(text);
 function markText(text, term) {
-  const i = text.toLowerCase().indexOf(term);
-  if (i < 0) return esc(text);
-  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + term.length)) + '</mark>' + esc(text.slice(i + term.length));
+  const m = findTerm(text, term);
+  if (!m) return esc(text);
+  return esc(text.slice(0, m.index)) + '<mark>' + esc(m[0]) + '</mark>' + esc(text.slice(m.index + m[0].length));
 }
 function snippet(text, term) {
-  const i = text.toLowerCase().indexOf(term);
-  const start = Math.max(0, i - 24);
+  const start = Math.max(0, (findTerm(text, term)?.index ?? 0) - 24);
   return (start > 0 ? '…' : '') + markText(text.slice(start, start + 90), term);
 }
 function openPanel() { panel.hidden = false; q.setAttribute('aria-expanded', 'true'); }
@@ -665,6 +681,7 @@ panel.addEventListener('click', e => {
 });
 listEl.addEventListener('mousemove', e => { const li = e.target.closest('.dd-item'); if (li) { active = [...listEl.children].indexOf(li); syncActive(); } });
 document.addEventListener('mousedown', e => { if (!e.target.closest('.search')) closeSearch(); });
+$('.search').addEventListener('focusout', e => { if (!e.currentTarget.contains(e.relatedTarget)) closeSearch(); });
 document.addEventListener('keydown', e => {
   if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); q.focus(); }
 });

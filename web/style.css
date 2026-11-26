@@ -1,5 +1,5 @@
 /* starcore 樣式。設計 token 在開頭的 :root，淺色與深色主題各一組。
- * 與 starstrata 同一個家族：版面、元件、字型、灰階相同，主色改為金黃，頁首地層線用 starcore 的四色。 */
+ * 與 starstrata 同一個家族：版面、元件、字型、灰階相同；主色是琥珀金，頁首地層線用 brand-gold 四色。 */
 :root {
   color-scheme: light;
   --bg: #f3f6fa; --surface: #ffffff; --surface-raised: #ffffff;
@@ -198,7 +198,7 @@ button { font: inherit; color: inherit; }
 
 /* 空狀態與錯誤 */
 .empty { background: var(--surface); border: 1px dashed var(--control-border); border-radius: var(--radius-md); padding: 48px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
-.empty h3 { margin: 12px 0 0; font-size: 20px; line-height: 28px; }
+.empty h2, .empty h3 { margin: 12px 0 0; font-size: 20px; line-height: 28px; }
 .empty p { margin: 0; color: var(--muted); max-width: 46ch; }
 .empty .btn { margin-top: 12px; }
 
@@ -229,7 +229,8 @@ button { font: inherit; color: inherit; }
 .tag-card.zero a { color: var(--muted); }
 
 /* ===== 文章頁 ===== */
-.back { margin: 20px 0 12px; }
+/* 返回文字含篩選條件時會很長：允許換行，不超出版面 */
+.back { margin: 20px 0 12px; max-width: 100%; height: auto; min-height: 40px; padding-block: 8px; white-space: normal; text-align: left; }
 .a-layout { display: grid; grid-template-columns: minmax(0, var(--read-max)) minmax(240px, 300px); grid-template-areas: 'head side' 'body side'; column-gap: 32px; align-items: start; justify-content: start; }
 .a-head { grid-area: head; }
 .a-side { grid-area: side; }
@@ -325,7 +326,8 @@ a.tag { display: inline-block; text-decoration: none; }
   .kpi dd { font-size: 24px; line-height: 30px; }
   .subnav { margin: 0 calc(-1 * var(--page-pad)); padding: 0 var(--page-pad); }
   .tabs { gap: 20px; }
-  .filters { flex-direction: column; align-items: stretch; gap: 10px; }
+  /* 單行，子項的寬度才會以容器為準，.seg 的 max-width: 100% 才能生效 */
+  .filters { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
   .f-group { flex-wrap: wrap; }
   .f-group .seg { max-width: 100%; overflow-x: auto; }
   .f-right { margin-left: 0; flex-wrap: wrap; }

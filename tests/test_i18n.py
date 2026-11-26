@@ -36,10 +36,30 @@ def test_languages_have_same_keys_and_variables(dicts: dict[str, dict[str, str]]
     assert {k: set(re.findall(r"\{(\w+)\}", v)) for k, v in en.items()} == variables
 
 
-def test_keys_used_by_the_page_exist(dicts: dict[str, dict[str, str]]) -> None:
+# app.js 以 t('<前綴>' + 變數) 組出的 key，regex 看不到，逐一列出。
+DYNAMIC_KEYS = {
+    "route.": {"route.list", "route.tags"},
+    "sort.": {"sort.new", "sort.rating", "sort.stars"},
+    "theme.": {"theme.auto", "theme.light", "theme.dark"},
+}
+
+
+def used_keys() -> set[str]:
     app = (WEB / "app.js").read_text(encoding="utf-8")
     html = (WEB / "index.html").read_text(encoding="utf-8")
+    prefixes = set(re.findall(r"\bt\('([\w.]+)'\s*\+", app))
+    assert prefixes == set(DYNAMIC_KEYS), "app.js 組 key 的前綴有變，更新 DYNAMIC_KEYS"
     used = set(re.findall(r"\bt\('([\w.]+)'[,)]", app))
     used |= set(re.findall(r"data-i18n(?:-aria|-placeholder)?=\"([\w.]+)\"", html))
-    assert used, "沒有找到任何 key，檢查規則可能失效"
+    for keys in DYNAMIC_KEYS.values():
+        used |= keys
+    return used
+
+
+def test_keys_used_by_the_page_exist(dicts: dict[str, dict[str, str]]) -> None:
+    used = used_keys()
     assert sorted(used - set(dicts["zh-TW"])) == []
+
+
+def test_every_key_is_used(dicts: dict[str, dict[str, str]]) -> None:
+    assert sorted(set(dicts["zh-TW"]) - used_keys()) == []
