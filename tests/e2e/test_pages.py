@@ -1,11 +1,12 @@
-"""原型的 72 項瀏覽器檢查，以 fixture 文章建置的網站執行。
+"""列表、文章頁、標籤頁、搜尋、主題、載入狀態、英文介面與寬度的瀏覽器檢查。
 
-每個 assert 的訊息沿用原型測試的檢查名稱。資料見 tests/fixtures/ 與 conftest.py。
+以 fixture 文章建置的網站執行，資料見 tests/fixtures/ 與 conftest.py。
 """
 
 from __future__ import annotations
 
 import re
+from typing import Any
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -20,6 +21,7 @@ from tests.e2e.conftest import (
     goto,
     hold_data,
     loaded,
+    patch_json,
 )
 
 pytestmark = pytest.mark.e2e
@@ -55,8 +57,11 @@ def test_i18n_keys_match(page: Page, base_url: str) -> None:
 def test_list_counts(page: Page, base_url: str) -> None:
     goto(page, base_url)
     assert cards(page) == 10, "列表 10 篇"
-    kpi = page.inner_text(".kpis")
-    assert "10" in kpi and "必備" in kpi and "已封存的項目" in kpi, "數字列"
+    expect(page.locator(".kpi dt")).to_have_text(
+        ["收藏文章", "必備", "近 30 天新增", "已封存的項目"]
+    )
+    # 近 30 天：NOW 是 2026-11-25，2026-10-20 的 OpenSRE 與 2025 年的 legacy-sync 不算
+    expect(page.locator(".kpi dd")).to_have_text(["10篇", "2篇", "8篇", "1"])
     assert "共 10 篇" in page.inner_text("#hdrInfo"), "頁首文章數"
 
 
@@ -65,27 +70,30 @@ def test_rating_filter(page: Page, base_url: str) -> None:
     page.click('[data-rating="must"]')
     expect_cards(page, 2)
     assert page.url.endswith("#/?rating=must"), "依推薦程度篩選並寫進網址 " + page.url
-    expect(page.locator(".summary-line")).to_contain_text("必備・共 2 篇")  # 條件摘要
+    expect(page.locator(".summary-line")).to_contain_text("必備・共 2 篇")
 
 
 def test_tag_panel(page: Page, base_url: str) -> None:
     goto(page, base_url)
-    page.click('[data-tagpanel="toggle"]')
-    expect(page.locator("#tagPanel")).to_be_visible()  # 開啟標籤面板
+    toggle = page.locator('[data-tagpanel="toggle"]')
+    expect(toggle).to_have_attribute("aria-controls", "tagPanel")
+    toggle.click()
+    expect(page.locator("#tagPanel")).to_be_visible()
     assert page.locator('#tagPanel .tchip[data-tag="vue"]').is_disabled(), "沒有文章的標籤不能選"
-    page.click('#tagPanel [data-tag="python"]')
-    expect_cards(page, 4)
-    assert "tags=python" in page.url, "選標籤 python"
     page.click('#tagPanel [data-tag="ai"]')
-    expect(page).to_have_url(re.compile(r"tags=python,ai"))
-    expect_cards(page, 4)  # 多個標籤取交集
+    expect_cards(page, 7)
+    assert page.url.endswith("#/?tags=ai"), "選標籤 ai"
+    page.click('#tagPanel [data-tag="self-hosted"]')
+    expect(page).to_have_url(re.compile(r"#/\?tags=ai,self-hosted$"))
+    expect_cards(page, 2)
     assert page.locator("#tagPanel").is_visible(), "更新後面板保持開啟"
     page.keyboard.press("Escape")
-    expect(page.locator("#tagPanel")).to_be_hidden()  # Esc 關閉面板
-    page.click('.sel-tag[data-tag="python"]')
-    expect(page).to_have_url(re.compile(r"#/\?tags=ai$"))  # 移除已選標籤
-    page.click('[data-tagpanel="toggle"]')
-    assert page.locator('#tagPanel [data-tag="java"]').is_disabled(), "加上後會沒有結果的標籤不能選"
+    expect(page.locator("#tagPanel")).to_be_hidden()
+    page.click('.sel-tag[data-tag="ai"]')
+    expect(page).to_have_url(re.compile(r"#/\?tags=self-hosted$"))
+    expect_cards(page, 3)
+    toggle.click()
+    assert page.locator('#tagPanel [data-tag="cpp"]').is_disabled(), "加上後會沒有結果的標籤不能選"
 
 
 def test_empty_filter_and_clear(page: Page, base_url: str) -> None:
@@ -117,9 +125,21 @@ def test_sort(page: Page, base_url: str) -> None:
     assert "必備" in page.locator("#view .card .rating").first.inner_text(), "依推薦程度排序"
 
 
-def test_invalid_conditions_are_ignored(page: Page, base_url: str) -> None:
-    goto(page, base_url + "#/?tags=nope&rating=bad")
-    assert page.url.endswith("#/") and cards(page) == 10, "網址裡不存在的條件被忽略"
+@pytest.mark.parametrize(
+    ("route", "clean", "count"),
+    [
+        ("#/?tags=nope&rating=bad", "#/", 10),
+        ("#/?rating=constructor", "#/", 10),
+        ("#/?tags=__proto__", "#/", 10),
+        ("#/?tags=toString,ai", "#/?tags=ai", 7),
+    ],
+)
+def test_invalid_conditions_are_ignored(
+    page: Page, base_url: str, route: str, clean: str, count: int
+) -> None:
+    goto(page, base_url + route)
+    expect_cards(page, count)
+    assert page.url.endswith(clean), "網址裡不存在的條件被忽略 " + page.url
 
 
 # ---------------------------------------------------------------- 文章頁、返回還原
@@ -144,9 +164,9 @@ def test_article_and_back(open_page: OpenPage, base_url: str) -> None:
     assert page.locator(".toc a").count() == page.locator(".md h3[id]").count(), "目錄與段落一致"
     assert page.locator(".repo-card dd").count() == 5, "repo 資訊卡"
     page.click(".back")
-    expect(page).to_have_url(re.compile(r"#/\?tags=ai$"))  # 返回後篩選還原
+    expect(page).to_have_url(re.compile(r"#/\?tags=ai$"))
     loaded(page)
-    page.wait_for_function(f"Math.abs(scrollY - {sy}) < 2")  # 返回後捲動還原
+    page.wait_for_function(f"Math.abs(scrollY - {sy}) < 2")
     assert abs(page.evaluate("scrollY") - sy) < 2, "返回後捲動還原"
     assert page.evaluate("document.activeElement.getAttribute('href')") == href, "返回後焦點還原"
 
@@ -179,6 +199,8 @@ def test_archived_note(page: Page, base_url: str) -> None:
     goto(page, base_url + "#/a/example-org/legacy-sync")
     assert page.locator(".archived-note").count() == 1, "已封存的提醒"
     assert "已封存" in page.inner_text(".repo-card"), "已封存的提醒"
+    goto(page, base_url + "#/a/nginx/nginx")
+    assert page.locator(".archived-note").count() == 0, "沒有封存時不顯示提醒"
 
 
 def test_case_insensitive_article_url(page: Page, base_url: str) -> None:
@@ -191,9 +213,21 @@ def test_article_not_found(page: Page, base_url: str) -> None:
     assert "找不到這篇文章" in page.inner_text("#view"), "找不到文章"
 
 
-def test_related_articles(page: Page, base_url: str) -> None:
-    goto(page, base_url + "#/a/obra/superpowers")
-    assert page.locator(".related .card").count() >= 1, "相關文章"
+@pytest.mark.parametrize(
+    ("repo", "titles"),
+    [
+        # 共用 2 個以上非狀態標籤的有 4 篇，依推薦程度、發現日期取前 3 篇
+        ("Tracer-Cloud/opensre", ["Firecrawl", "MiniMind", "last30days-skill"]),
+        # 只和 Firecrawl 共用 ai 與狀態標籤 stable，不算相關
+        ("obra/superpowers", ["diagram-design"]),
+        ("nginx/nginx", []),
+    ],
+)
+def test_related_articles(page: Page, base_url: str, repo: str, titles: list[str]) -> None:
+    goto(page, base_url + "#/a/" + repo)
+    names = page.locator(".related .card .name").all_inner_texts()
+    assert [n.split("：")[0] for n in names] == titles, "相關文章"
+    expect(page.locator(".related")).to_have_count(1 if titles else 0)
 
 
 # ---------------------------------------------------------------- 標籤頁與搜尋
@@ -208,15 +242,99 @@ def test_tags_page_and_search(page: Page, base_url: str) -> None:
 
     page.click("#q")
     page.keyboard.type("nginx")
-    expect(page.locator(".dd-item").first).to_be_visible()  # 名稱搜尋
+    expect(page.locator(".dd-item").first).to_be_visible()
     page.fill("#q", "")
     page.keyboard.type("#self-hosted")
-    expect(page.locator(".dd-item")).to_have_count(3)  # 標籤搜尋
+    expect(page.locator(".dd-item")).to_have_count(3)
     page.fill("#q", "")
     page.keyboard.type("反向代理")
-    expect(page.locator(".dd-snip mark").first).to_be_visible()  # 摘要／內文搜尋顯示片段
+    expect(page.locator(".dd-snip mark").first).to_be_visible()
     page.keyboard.press("Enter")
-    expect(page).to_have_url(re.compile(r"#/a/"))  # 搜尋開啟文章
+    expect(page).to_have_url(re.compile(r"#/a/"))
+
+
+def dd_names(page: Page) -> list[str]:
+    return page.locator(".dd-item .dd-name").all_inner_texts()
+
+
+def test_search_body_text_shows_snippet(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    page.click("#q")
+    page.keyboard.type("playwright")
+    expect(page.locator(".dd-item")).to_have_count(1)
+    assert dd_names(page) == ["Firecrawl"]
+    expect(page.locator(".dd-snip mark")).to_have_text(re.compile("^playwright$", re.I))
+
+
+def test_search_ranking(page: Page, base_url: str) -> None:
+    """每一級各放一篇，推薦程度與日期都和級別的順序相反。"""
+
+    def rank(data: Any) -> Any:
+        for item in data["items"]:
+            if item["repo"] == "example-org/legacy-sync":
+                item["title"] = "API sync"
+            elif item["repo"] == "Tracer-Cloud/opensre":
+                item["title"] = "OpenSRE API"
+            elif item["repo"] == "jingyaogong/minimind":
+                item["summary"] += "，附 API"
+            elif item["repo"] == "obra/superpowers":
+                item["text"] += " API"
+        return data
+
+    patch_json(page, "articles", rank)
+    goto(page, base_url)
+    page.click("#q")
+    page.keyboard.type("api")
+    expect(page.locator(".dd-item")).to_have_count(5)
+    names = [n.split("：")[0] for n in dd_names(page)]
+    assert names == ["API sync", "OpenSRE API", "Firecrawl", "MiniMind", "superpowers"]
+    # 同一級依推薦程度，再依發現日期
+    page.fill("#q", "ai")
+    expect(page.locator(".dd-item")).to_have_count(7)
+    assert [n.split("：")[0] for n in dd_names(page)] == [
+        "superpowers",
+        "Firecrawl",
+        "diagram-design",
+        "MiniMind",
+        "last30days-skill",
+        "CLI-Anything",
+        "OpenSRE API",
+    ]
+
+
+def test_search_shows_first_results_only(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    page.click("#q")
+    page.keyboard.type("github")
+    expect(page.locator(".dd-item")).to_have_count(8)
+    expect(page.locator(".dd-foot")).to_have_text("符合 10 篇，顯示前 8 篇・↑↓ 選擇・Enter 開啟")
+
+
+def test_search_marks_match_in_original_text(page: Page, base_url: str) -> None:
+    """İ 轉成小寫後變成兩個字元，標示位置要以原字串為準。"""
+
+    def dotted(data: Any) -> Any:
+        for item in data["items"]:
+            if item["repo"] == "nginx/nginx":
+                item["title"] = "İİİ NGINX"
+        return data
+
+    patch_json(page, "articles", dotted)
+    goto(page, base_url)
+    page.click("#q")
+    page.keyboard.type("nginx")
+    expect(page.locator(".dd-item .dd-name mark")).to_have_text("NGINX")
+
+
+def test_search_closes_when_focus_leaves(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    page.click("#q")
+    page.keyboard.type("nginx")
+    expect(page.locator("#qPanel")).to_be_visible()
+    page.keyboard.press("Tab")
+    expect(page.locator("#themeBtn")).to_be_focused()
+    expect(page.locator("#qPanel")).to_be_hidden()
+    expect(page.locator("#q")).to_have_attribute("aria-expanded", "false")
 
 
 def test_theme_cycle(page: Page, base_url: str) -> None:
@@ -239,14 +357,15 @@ def test_state_empty(page: Page, server_url: str) -> None:
 def test_state_loading(page: Page, base_url: str) -> None:
     hold_data(page)
     page.goto(base_url + "#/")
-    expect(page.locator(".sk-card").first).to_be_attached()  # 狀態 loading
+    expect(page.locator(".sk-card").first).to_be_attached()
 
 
 def test_state_error(page: Page, base_url: str, trackers: dict[Page, Tracker]) -> None:
     fail_data(page)
     page.goto(base_url + "#/")
-    expect(page.locator("#view")).to_contain_text("資料讀取失敗")  # 狀態 error
+    expect(page.locator("#view")).to_contain_text("資料讀取失敗")
     trackers[page].errors.clear()  # app.js 以 console.error 記下讀取失敗
+    trackers[page].failed.clear()
 
 
 # ---------------------------------------------------------------- 英文介面
@@ -278,18 +397,36 @@ def test_english_has_no_chinese(
     assert not bad, f"英文版殘留中文 {route} {state}: {''.join(bad)[:40]}"
     if state == "error":
         trackers[page].errors.clear()
+        trackers[page].failed.clear()
 
 
 # ---------------------------------------------------------------- 寬度
 
 
-@pytest.mark.parametrize("route", ["#/", "#/tags", "#/a/firecrawl/firecrawl"])
+@pytest.mark.parametrize(
+    "route", ["#/", "#/?tags=ai,python&rating=rec", "#/tags", "#/a/firecrawl/firecrawl"]
+)
 @pytest.mark.parametrize("width", [360, 390, 768, 1100, 1440, 2560])
-def test_no_horizontal_scroll(open_page: OpenPage, base_url: str, width: int, route: str) -> None:
-    page = open_page(width, 800, "dark" if width < 500 else "light")
-    goto(page, base_url + route)
-    if route == "#/":
+@pytest.mark.parametrize("site", ["zh", "en"])
+def test_no_horizontal_scroll(
+    open_page: OpenPage, server_url: str, site: str, width: int, route: str
+) -> None:
+    page = open_page(width, 800)
+    goto(page, f"{server_url}{site}/{route}")
+    if route.startswith("#/?") or route == "#/":
         page.click('[data-tagpanel="toggle"]')
         expect(page.locator("#tagPanel")).to_be_visible()
+    for scheme in ("light", "dark"):
+        page.emulate_media(color_scheme=scheme)
+        sw = page.evaluate("document.documentElement.scrollWidth")
+        assert sw <= width, f"{width}px 無橫向捲動 {site} {route} {scheme} {sw}"
+
+
+@pytest.mark.parametrize("site", ["zh", "en"])
+def test_long_back_label_fits_360px(open_page: OpenPage, server_url: str, site: str) -> None:
+    page = open_page(360, 800)
+    goto(page, f"{server_url}{site}/#/?tags=ai,python&rating=watch")
+    page.locator("#view .card .name a").first.click()
+    expect(page.locator(".a-head h2")).to_be_visible()
     sw = page.evaluate("document.documentElement.scrollWidth")
-    assert sw <= width, f"{width}px 無橫向捲動 {route} {sw}"
+    assert sw <= 360, f"返回按鈕的文字含篩選條件時不超出版面 {site} {sw}"

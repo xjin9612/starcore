@@ -31,6 +31,8 @@ SITE_URL = "https://me.example/starcore/"
 STARSTRATA_URL = "https://starstrata.example/"
 # 瀏覽器時鐘固定在示意資料的隔天，「近 30 天新增」不會因日子過去而改變。
 NOW = datetime.fromisoformat("2026-11-25T12:00:00+08:00")
+# 瀏覽器時區固定，「近 30 天新增」的本地日期不受執行環境影響。
+TIMEZONE = "Asia/Taipei"
 SITES = ("zh", "en", "empty-zh", "empty-en")
 
 
@@ -121,7 +123,10 @@ def browser() -> Iterator[Browser]:
 
 @dataclass
 class Tracker:
-    """一個分頁的 JS 錯誤、失敗的請求與連到本機以外的請求。預期會發生的，測試自行清空。"""
+    """一個分頁的 JS 錯誤、失敗的請求（HTTP 400 以上或連線失敗）與連到本機以外的請求。
+
+    預期會發生的，測試自行清空。
+    """
 
     errors: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
@@ -140,7 +145,7 @@ def trackers() -> dict[Page, Tracker]:
 def open_page(
     browser: Browser, server_url: str, trackers: dict[Page, Tracker]
 ) -> Iterator[OpenPage]:
-    """開新的 context 與分頁，瀏覽器時鐘固定在 NOW。
+    """開新的 context 與分頁，瀏覽器時鐘固定在 NOW，時區固定在 TIMEZONE。
 
     測試結束時，每個分頁都不能有 JS 錯誤、失敗的請求，也不能連到本機以外的網址。
     """
@@ -151,6 +156,7 @@ def open_page(
         context = browser.new_context(
             viewport={"width": width, "height": height},
             color_scheme="dark" if scheme == "dark" else "light",
+            timezone_id=TIMEZONE,
         )
         context.set_default_timeout(5000)
         contexts.append(context)
@@ -167,6 +173,7 @@ def open_page(
             ),
         )
         pg.on("response", lambda r: t.failed.append(r.url) if r.status >= 400 else None)
+        pg.on("requestfailed", lambda r: t.failed.append(r.url))
 
         def guard(route: Route) -> None:
             url = route.request.url
