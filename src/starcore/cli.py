@@ -24,7 +24,7 @@ log = logging.getLogger("starcore")
 
 # 部分工作失敗；已取得的結果照常寫入。
 EXIT_PARTIAL = 1
-# 設定、詞彙清單或文章有錯誤，或缺少環境變數，沒有產生任何輸出。
+# 輸入有錯誤（設定、tags.toml、repo_meta.json、文章、環境變數、輸出目錄、git），沒有產生任何輸出。
 EXIT_USAGE = 2
 
 
@@ -112,15 +112,15 @@ def cmd_meta(args: argparse.Namespace, cfg: Config) -> int:
 
 
 def cmd_notify(args: argparse.Namespace, cfg: Config) -> int:
+    try:
+        thread = telegram.thread_id(os.environ.get("TELEGRAM_THREAD_ID", ""))
+    except ValueError as e:
+        raise UsageError(str(e)) from None
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
         log.warning("未設定 TELEGRAM_BOT_TOKEN 或 TELEGRAM_CHAT_ID，略過通知")
         return 0
-    try:
-        thread = telegram.thread_id(os.environ.get("TELEGRAM_THREAD_ID", ""))
-    except ValueError as e:
-        raise UsageError(str(e)) from None
     if thread is not None:
         log.info("發送到群組主題 %d", thread)
     try:
@@ -128,6 +128,8 @@ def cmd_notify(args: argparse.Namespace, cfg: Config) -> int:
     except notify.NoBaseError as e:
         log.warning("無法判斷這次新增的文章，略過通知：%s", e)
         return 0
+    except notify.GitError as e:
+        raise UsageError(str(e)) from None
     if not repos:
         log.info("沒有新文章")
         return 0
@@ -141,13 +143,19 @@ def cmd_notify(args: argparse.Namespace, cfg: Config) -> int:
     for repo in unknown:
         log.warning("%s 不在 %s，略過", repo, args.articles)
     sender = telegram.TelegramSender(token, chat_id, thread_id=thread)
-    for i, text in enumerate(messages):
+    sent, failed = [], []
+    for repo, text in messages:
         try:
             sender.send(text)
         except telegram.TelegramError as e:
-            log.error("Telegram 發送失敗（已發送 %d 則，共 %d 則）：%s", i, len(messages), e)
-            return EXIT_PARTIAL
-    log.info("已發送 %d 則新文章通知：%s", len(messages), "、".join(repos))
+            log.error("%s 的通知發送失敗：%s", repo, e)
+            failed.append(repo)
+        else:
+            sent.append(repo)
+    log.info("已發送 %d 則新文章通知：%s", len(sent), "、".join(sent) or "無")
+    if failed:
+        log.error("%d 則發送失敗：%s", len(failed), "、".join(failed))
+        return EXIT_PARTIAL
     return 0
 
 

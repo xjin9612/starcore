@@ -88,7 +88,7 @@ def test_invalid_thread_id(value: str) -> None:
         thread_id(value)
 
 
-def rate_limited(retry_after: int) -> Response:
+def rate_limited(retry_after: object) -> Response:
     data = {"ok": False, "parameters": {"retry_after": retry_after}}
     return Response(429, json.dumps(data).encode())
 
@@ -100,10 +100,26 @@ def test_rate_limit_is_retried(retry_after: int) -> None:
     assert sleeps == [retry_after]
 
 
-@pytest.mark.parametrize("retry_after", [MAX_RETRY_AFTER_SECONDS + 1, 600])
-def test_long_rate_limit_fails(retry_after: int) -> None:
+@pytest.mark.parametrize("retry_after", [MAX_RETRY_AFTER_SECONDS + 1, 600, -1, True, "3", None])
+def test_unusable_rate_limit_fails(retry_after: object) -> None:
+    sleeps: list[float] = []
     with pytest.raises(TelegramError, match="429"):
-        sender(Fake(rate_limited(retry_after))).send("x")
+        sender(Fake(rate_limited(retry_after)), sleeps).send("x")
+    assert sleeps == []
+
+
+def test_repeated_rate_limit_fails_after_three_attempts() -> None:
+    sleeps: list[float] = []
+    with pytest.raises(TelegramError, match="429"):
+        sender(Fake(*[rate_limited(1)] * 3), sleeps).send("x")
+    assert sleeps == [1, 1]
+
+
+def test_failed_chunk_stops_the_rest_after_earlier_chunks_were_sent() -> None:
+    fake = Fake(ok(), Response(400, b"{}"))
+    with pytest.raises(TelegramError):
+        sender(fake).send("a" * 4096 + "\n" + "b" * 4096 + "\n" + "c")
+    assert len(fake.requests) == 2
 
 
 def test_errors_do_not_leak_token() -> None:

@@ -123,7 +123,7 @@ def _retry_after(response: Response) -> int | None:
         value = response.json().get("parameters", {}).get("retry_after")
     except ValueError, AttributeError:
         return None
-    return value if isinstance(value, int) else None
+    return value if type(value) is int and value >= 0 else None
 
 
 def _description(response: Response) -> str:

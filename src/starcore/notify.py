@@ -23,40 +23,62 @@ class NoBaseError(Exception):
     """沒有可比較的前一個 commit（新分支、force push 後找不到）。"""
 
 
+class GitError(Exception):
+    """repo_dir 不是 git repo、找不到 after，或 git 指令失敗。"""
+
+
+def _git(repo_dir: Path, *args: str) -> str:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo_dir), *args], capture_output=True, text=True, check=True
+        )
+    except (OSError, subprocess.CalledProcessError) as e:
+        detail = e.stderr.strip() if isinstance(e, subprocess.CalledProcessError) else e
+        raise GitError(f"git {args[0]} 失敗：{detail}") from None
+    return result.stdout
+
+
+def _has_commit(repo_dir: Path, sha: str) -> bool:
+    try:
+        _git(repo_dir, "cat-file", "-e", f"{sha}^{{commit}}")
+    except GitError:
+        return False
+    return True
+
+
+def _repo(path: str) -> str | None:
+    m = _ARTICLE_PATH.fullmatch(path)
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
 def added_articles(repo_dir: Path, before: str, after: str) -> list[str]:
     """before..after 之間新增的 articles/<owner>/<name>.md，回傳 owner/name。
 
-    改名或搬移的文章不算新增（偵測 rename）；修改既有文章也不算。
+    不算新增：修改既有文章、git 判斷為改名或搬移的文章（相似度 50% 以上）、
+    before 已有同一個 repo（不分大小寫）的文章。
     """
+    _git(repo_dir, "rev-parse", "--git-dir")
+    if not _has_commit(repo_dir, after):
+        raise GitError(f"找不到 commit {after}")
     if not before or _ZERO_SHA.fullmatch(before):
         raise NoBaseError(f"沒有前一個 commit（{before or '空白'}）")
-    git = ["git", "-C", str(repo_dir)]
-    for sha in (before, after):
-        found = subprocess.run([*git, "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True)
-        if found.returncode != 0:
-            raise NoBaseError(f"找不到 commit {sha}")
-    out = subprocess.run(
-        [
-            *git,
-            "diff",
-            "--name-only",
-            "--no-color",
-            "--find-renames",
-            "--diff-filter=A",
-            before,
-            after,
-            "--",
-            ":(glob)articles/*/*.md",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    if not _has_commit(repo_dir, before):
+        raise NoBaseError(f"找不到 commit {before}")
+    pathspec = ["--", "articles"]
+    existing = {
+        repo.lower()
+        for path in _git(repo_dir, "ls-tree", "-r", "--name-only", before, *pathspec).splitlines()
+        if (repo := _repo(path))
+    }
+    diff = _git(
+        repo_dir, "diff", "--name-status", "--no-color", "--find-renames", before, after, *pathspec
+    )
     repos = []
-    for line in out.splitlines():
-        m = _ARTICLE_PATH.fullmatch(line)
-        if m:
-            repos.append(f"{m.group(1)}/{m.group(2)}")
+    for line in diff.splitlines():
+        status, _, path = line.partition("\t")
+        repo = _repo(path) if status == "A" else None
+        if repo and repo.lower() not in existing:
+            repos.append(repo)
     return sorted(repos)
 
 
@@ -72,7 +94,7 @@ def message(article: Article, vocab: Vocab, locale: str, site_url: str) -> str:
     lines = [
         html.escape(HEADINGS[locale].format(title=article.title, rating=name)),
         html.escape(article.summary),
-        " ".join(f"#{t}" for t in article.tags),
+        html.escape(" ".join(f"#{t}" for t in article.tags)),
     ]
     if site_url:
         lines.append(html.escape(article_url(site_url, article.repo)))
@@ -81,8 +103,8 @@ def message(article: Article, vocab: Vocab, locale: str, site_url: str) -> str:
 
 def new_article_messages(
     repos: Sequence[str], articles: Sequence[Article], vocab: Vocab, locale: str, site_url: str
-) -> tuple[list[str], list[str]]:
-    """回傳 (訊息, 找不到文章的 repo)。一篇文章一則訊息。"""
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """回傳 ([(repo, 訊息)], 找不到文章的 repo)。一篇文章一則訊息。"""
     by_repo = {a.repo: a for a in articles}
-    messages = [message(by_repo[r], vocab, locale, site_url) for r in repos if r in by_repo]
+    messages = [(r, message(by_repo[r], vocab, locale, site_url)) for r in repos if r in by_repo]
     return messages, [r for r in repos if r not in by_repo]

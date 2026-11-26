@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -14,13 +15,14 @@ from starcore import telegram
 from starcore.articles import load_articles
 from starcore.cli import main
 from starcore.http import Response
-from starcore.notify import NoBaseError, added_articles, article_url, message
+from starcore.notify import GitError, NoBaseError, added_articles, article_url, message
 from starcore.vocab import load_vocab
+from tests.support import SITE_URL, write_config
 from tests.test_http import Fake
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-SITE = "https://me.example/starcore/"
+SITE = SITE_URL
 
 
 def git(repo: Path, *args: str) -> str:
@@ -53,9 +55,11 @@ def copy_article(repo: Path, name: str) -> Path:
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """一個 git repo，第一個 commit 有兩篇文章。"""
-    for name in ("config.toml", "tags.toml"):
-        shutil.copyfile(ROOT / name, tmp_path / name)
+    """一個 git repo，第一個 commit 有兩篇文章。git 不讀使用者的全域設定。"""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    write_config(tmp_path / "config.toml")
+    shutil.copyfile(ROOT / "tags.toml", tmp_path / "tags.toml")
     git(tmp_path, "init", "-q", "-b", "main")
     copy_article(tmp_path, "nginx/nginx")
     copy_article(tmp_path, "obra/superpowers")
@@ -69,7 +73,9 @@ def test_added_articles_ignore_modified_renamed_and_other_files(repo: Path) -> N
     copy_article(repo, "firecrawl/firecrawl")
     copy_article(repo, "HKUDS/CLI-Anything")
     nginx = repo / "articles/nginx/nginx.md"
-    nginx.write_text(nginx.read_text(encoding="utf-8").replace("負載平衡器", "負載平衡"))
+    nginx.write_text(
+        nginx.read_text(encoding="utf-8").replace("負載平衡器", "負載平衡"), encoding="utf-8"
+    )
     (repo / "articles/obra-new").mkdir()
     old = repo / "articles/obra/superpowers.md"
     text = old.read_text(encoding="utf-8").replace(
@@ -84,6 +90,33 @@ def test_added_articles_ignore_modified_renamed_and_other_files(repo: Path) -> N
     after = commit(repo, "third")
     assert added_articles(repo, before, after) == ["HKUDS/CLI-Anything", "firecrawl/firecrawl"]
     assert added_articles(repo, middle, after) == []
+
+
+def test_same_repo_in_before_is_not_new(repo: Path) -> None:
+    before = git(repo, "rev-parse", "HEAD")
+    (repo / "articles/nginx/nginx.md").unlink()
+    (repo / "articles/NGINX").mkdir()
+    (repo / "articles/NGINX/NGINX.md").write_text("完全改寫，相似度低於 50%", encoding="utf-8")
+    after = commit(repo, "rename with rewrite")
+    assert "A\tarticles/NGINX/NGINX.md" in git(repo, "diff", "--name-status", before, after)
+    assert added_articles(repo, before, after) == []
+
+
+def test_move_with_rewrite_counts_as_new(repo: Path) -> None:
+    before = git(repo, "rev-parse", "HEAD")
+    (repo / "articles/obra/superpowers.md").unlink()
+    (repo / "articles/obra-new").mkdir()
+    (repo / "articles/obra-new/superpowers.md").write_text("改寫", encoding="utf-8")
+    after = commit(repo, "move")
+    assert added_articles(repo, before, after) == ["obra-new/superpowers"]
+
+
+def test_git_errors(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    head = git(repo, "rev-parse", "HEAD")
+    with pytest.raises(GitError, match="git rev-parse 失敗"):
+        added_articles(tmp_path_factory.mktemp("not-git"), head, head)
+    with pytest.raises(GitError, match="找不到 commit 1234"):
+        added_articles(repo, head, "1234567890abcdef1234567890abcdef12345678")
 
 
 @pytest.mark.parametrize("before", ["", "0" * 40, "1234567890abcdef1234567890abcdef12345678"])
@@ -114,8 +147,17 @@ def test_message_formats() -> None:
     ]
 
 
-def test_article_url_matches_frontend_route() -> None:
+def test_article_url_encodes_each_segment() -> None:
     assert article_url(SITE, "o.x/n_a-me") == SITE + "#/a/o.x/n_a-me"
+    assert article_url(SITE, "a b/c#d") == SITE + "#/a/a%20b/c%23d"
+
+
+def test_tags_are_escaped() -> None:
+    vocab = load_vocab(ROOT / "tags.toml")
+    articles, _ = load_articles(FIXTURES / "articles", vocab)
+    nginx = next(a for a in articles if a.repo == "nginx/nginx")
+    risky = nginx.__class__(**{**nginx.__dict__, "tags": ("a<b", "c&d")})
+    assert message(risky, vocab, "zh-TW", "").splitlines()[2] == "#a&lt;b #c&amp;d"
 
 
 Install = Callable[..., Fake]
@@ -152,14 +194,16 @@ def test_one_message_per_new_article(repo: Path, bot: Install) -> None:
         "新收藏：Firecrawl（推薦）\n"
         "一個 API 搜尋、爬取並轉成 LLM 可用格式的網頁資料服務\n"
         "#typescript #api #ai #self-hosted #stable\n"
-        "https://xjin9612.github.io/starcore/#/a/firecrawl/firecrawl"
+        f"{SITE}#/a/firecrawl/firecrawl"
     )
 
 
 def test_modified_articles_are_not_announced(repo: Path, bot: Install) -> None:
     before = git(repo, "rev-parse", "HEAD")
     path = repo / "articles/nginx/nginx.md"
-    path.write_text(path.read_text(encoding="utf-8").replace("負載平衡器", "負載平衡"))
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("負載平衡器", "負載平衡"), encoding="utf-8"
+    )
     after = commit(repo, "edit")
     fake = bot()
     assert main(["notify", "--before", before, "--after", after]) == 0
@@ -201,6 +245,8 @@ def test_invalid_thread_id_fails_without_sending(
     fake = bot()
     assert main(["notify", "--before", before, "--after", after]) == 2
     assert fake.requests == []
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
+    assert main(["notify", "--before", before, "--after", after]) == 2
 
 
 def test_new_branch_push_is_skipped(repo: Path, bot: Install) -> None:
@@ -209,12 +255,79 @@ def test_new_branch_push_is_skipped(repo: Path, bot: Install) -> None:
     assert fake.requests == []
 
 
-def test_send_failure_exits_1(repo: Path, bot: Install, caplog: pytest.LogCaptureFixture) -> None:
+def test_send_failure_continues_and_exits_1(
+    repo: Path, bot: Install, caplog: pytest.LogCaptureFixture
+) -> None:
     before = git(repo, "rev-parse", "HEAD")
     copy_article(repo, "firecrawl/firecrawl")
     copy_article(repo, "toeverything/AFFiNE")
     after = commit(repo, "add")
-    fake = bot(Response(200, b"{}"), Response(400, b'{"description": "chat not found"}'))
+    caplog.set_level(logging.INFO)
+    fake = bot(Response(400, b'{"description": "chat not found"}'), Response(200, b"{}"))
     assert main(["notify", "--before", before, "--after", after]) == 1
-    assert len(fake.requests) == 2 and "已發送 1 則，共 2 則" in caplog.text
+    assert [str(b["text"]).split("\n")[0] for b in sent(fake)] == [
+        "新收藏：Firecrawl（推薦）",
+        "新收藏：AFFiNE（推薦）",
+    ]
+    assert "firecrawl/firecrawl 的通知發送失敗：回應 400：chat not found" in caplog.text
+    assert "已發送 1 則新文章通知：toeverything/AFFiNE" in caplog.text
+    assert "1 則發送失敗：firecrawl/firecrawl" in caplog.text
     assert "123:abc" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--git-dir", "{tmp}"], "git rev-parse 失敗"),
+        (["--after", "1234567890abcdef1234567890abcdef12345678"], "找不到 commit 1234"),
+    ],
+)
+def test_git_errors_exit_2(
+    repo: Path,
+    bot: Install,
+    tmp_path_factory: pytest.TempPathFactory,
+    caplog: pytest.LogCaptureFixture,
+    args: list[str],
+    message: str,
+) -> None:
+    other = tmp_path_factory.mktemp("not-git")
+    head = git(repo, "rev-parse", "HEAD")
+    argv = ["notify", "--before", head, "--after", head]
+    argv += [a.format(tmp=other) for a in args]
+    fake = bot()
+    assert main(argv) == 2
+    assert message in caplog.text and fake.requests == []
+
+
+def test_missing_before_is_skipped(
+    repo: Path, bot: Install, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake = bot()
+    before = "1234567890abcdef1234567890abcdef12345678"
+    assert main(["notify", "--before", before, "--after", "HEAD"]) == 0
+    assert "找不到 commit 1234" in caplog.text and fake.requests == []
+
+
+def test_added_article_missing_from_working_tree_is_skipped(
+    repo: Path, bot: Install, caplog: pytest.LogCaptureFixture
+) -> None:
+    before = git(repo, "rev-parse", "HEAD")
+    path = copy_article(repo, "firecrawl/firecrawl")
+    after = commit(repo, "add")
+    path.unlink()
+    caplog.set_level(logging.INFO)
+    fake = bot()
+    assert main(["notify", "--before", before, "--after", after]) == 0
+    assert "firecrawl/firecrawl 不在 articles，略過" in caplog.text
+    assert "已發送 0 則新文章通知：無" in caplog.text and fake.requests == []
+
+
+def test_english_messages(repo: Path, bot: Install) -> None:
+    write_config(repo / "config.toml", locale="en", site_url="")
+    before = git(repo, "rev-parse", "HEAD")
+    copy_article(repo, "firecrawl/firecrawl")
+    after = commit(repo, "add")
+    fake = bot(Response(200, b"{}"))
+    assert main(["notify", "--before", before, "--after", after]) == 0
+    assert str(sent(fake)[0]["text"]).splitlines()[0] == "New pick: Firecrawl (Recommended)"
+    assert "https://" not in str(sent(fake)[0]["text"])
