@@ -40,6 +40,7 @@ The ratings, sources and tags come from `tags.toml`, the single source of truth.
 
 The `Site` workflow runs on every push to `main`, every day at 23:41 UTC (07:41 in `Asia/Taipei`), and on demand from the Actions tab. GitHub may delay scheduled runs under high load. Each run:
 
+- runs the linters and unit tests, and stops if they fail;
 - fetches repo info and commits `repo_meta.json` (on a push, only for new articles);
 - builds the site and deploys it to GitHub Pages;
 - on a push, sends a Telegram message for each new article.
@@ -54,7 +55,7 @@ Create these in Settings → Secrets and variables → Actions:
 | `TELEGRAM_CHAT_ID` | Secret | Chat that receives the messages |
 | `TELEGRAM_THREAD_ID` | Variable | Optional. Topic ID in a group with Topics enabled |
 
-Without the two secrets, no messages are sent. Without `TELEGRAM_THREAD_ID`, messages go to General. Any value that is not a positive integer makes `notify` exit with code `2` without sending anything. The [starstrata README](https://github.com/xjin9612/starstrata#telegram) shows how to find the chat ID and topic ID.
+Without the two secrets, no messages are sent. Without `TELEGRAM_THREAD_ID`, messages go to General. Any value that is not a positive integer makes `notify` exit with code `2` without sending anything, even when the secrets are not set. The [starstrata README](https://github.com/xjin9612/starstrata#telegram) shows how to find the chat ID and topic ID.
 
 Editing an existing article does not send a message. Re-running a workflow sends the messages again.
 
@@ -87,8 +88,8 @@ GITHUB_TOKEN=<token> uv run starcore meta     # fetch repo info into repo_meta.j
 | Exit code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Some repos could not be fetched (the others are saved), or a Telegram message failed |
-| `2` | Invalid settings, `tags.toml`, `repo_meta.json` or articles, or a missing environment variable; nothing was written |
+| `1` | Some repos could not be fetched (the others are saved), or some Telegram messages failed (the others are sent) |
+| `2` | Invalid settings, `tags.toml`, `repo_meta.json`, articles or environment variable, an output directory that cannot be replaced, or a git error in `notify`; nothing was written |
 
 Development setup, tests and the data formats are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (Traditional Chinese).
 

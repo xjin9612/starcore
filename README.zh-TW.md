@@ -40,6 +40,7 @@ starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一
 
 `Site` workflow 在每次 push 到 `main`、每天 UTC 23:41（`Asia/Taipei` 07:41）執行，也可以在 Actions 分頁手動執行。GitHub 負載高時會延後排程的執行。每次執行：
 
+- 執行靜態檢查與單元測試，失敗時停止；
 - 抓取 repo 資訊並 commit `repo_meta.json`（push 時只查新文章）；
 - 建置網站並部署到 GitHub Pages；
 - push 時，每篇新文章發一則 Telegram 訊息。
@@ -54,7 +55,7 @@ starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一
 | `TELEGRAM_CHAT_ID` | Secret | 接收訊息的聊天 |
 | `TELEGRAM_THREAD_ID` | Variable | 選用。開啟 Topics 的群組裡的主題 ID |
 
-沒有兩個 secret 時不發送。沒有 `TELEGRAM_THREAD_ID` 時發到 General。值不是正整數時，`notify` 以結束碼 `2` 結束，不發送任何訊息。查詢 chat ID 與主題 ID 的方法見 [starstrata 的 README](https://github.com/xjin9612/starstrata/blob/main/README.zh-TW.md#telegram)。
+沒有兩個 secret 時不發送。沒有 `TELEGRAM_THREAD_ID` 時發到 General。值不是正整數時，即使沒有設定 secrets，`notify` 也以結束碼 `2` 結束，不發送任何訊息。查詢 chat ID 與主題 ID 的方法見 [starstrata 的 README](https://github.com/xjin9612/starstrata/blob/main/README.zh-TW.md#telegram)。
 
 修改既有文章不發訊息。重跑 workflow 會重複發送。
 
@@ -87,8 +88,8 @@ GITHUB_TOKEN=<token> uv run starcore meta     # 抓取 repo 資訊寫入 repo_me
 | 結束碼 | 意義 |
 |---|---|
 | `0` | 成功 |
-| `1` | 部分 repo 查詢失敗（其他照常寫入），或 Telegram 訊息發送失敗 |
-| `2` | 設定、`tags.toml`、`repo_meta.json` 或文章有錯誤，或缺少環境變數；沒有寫入任何東西 |
+| `1` | 部分 repo 查詢失敗（其他照常寫入），或部分 Telegram 訊息發送失敗（其他照常發送） |
+| `2` | 設定、`tags.toml`、`repo_meta.json`、文章或環境變數有錯誤，輸出目錄不能取代，或 `notify` 的 git 錯誤；沒有寫入任何東西 |
 
 開發環境、測試與資料格式見 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 

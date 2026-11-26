@@ -88,10 +88,7 @@ def load(
     transport: Transport | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Starstrata:
-    """base_url 是 starstrata 網站網址（結尾 /）；空字串且沒有指定檔案時不讀取。
-
-    transport 預設為 urllib_transport。
-    """
+    """base_url 是 starstrata 網站網址（結尾 /）；空字串且沒有指定檔案時不讀取。"""
     transport = transport or urllib_transport
     result: list[frozenset[str]] = []
     for name, file, parse in (

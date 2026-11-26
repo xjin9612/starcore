@@ -10,7 +10,7 @@
 uv sync --locked
 ```
 
-提交前四項檢查都要通過，與 CI 相同：
+提交前四項檢查都要通過。CI 另外檢查 skill 與 `tags.toml` 一致，並建置 `articles/` 的真實文章：
 
 ```sh
 uv run ruff check .
@@ -43,6 +43,7 @@ uv run python tools/sync_skill.py
 ## 測試規則
 
 - 測試不連網路。`tests/conftest.py` 讓 `urllib.request.urlopen` 一律失敗；HTTP 用假的 transport 模擬。
+- 測試不依賴 repo 的 `config.toml` 與使用者的 git 設定：設定檔由 `tests/support.py` 產生，呼叫 git 的測試設定 `GIT_CONFIG_GLOBAL=/dev/null`。
 - 測試用的資料放在 `tests/fixtures/`：
   - `articles/`：10 篇示意文章，由 `make_samples.py` 產生。`tests/test_build.py` 檢查兩者一致，改文章時改產生器再重新產生。
   - `repo_meta.json`：示意文章的 repo 資訊。
@@ -64,29 +65,35 @@ uv run python tools/sync_skill.py
 | 鍵 | 內容 |
 |---|---|
 | `site.locale` | 介面語言，`zh-TW` 或 `en`。文章內容固定是繁中 |
-| `site.timezone` | 網站顯示時間用的 IANA 時區 |
+| `site.timezone` | 網站顯示時間用的 IANA 時區；`repo_meta.json` 的 `pushed_at` 日期也依此換算 |
 | `site.url` | 網站網址，用在分享標籤與 Telegram 訊息的文章連結；空字串表示不附 |
 | `starstrata.url` | starstrata 已發布網站的網址；空字串表示不讀取 |
 
-網址必須是 `https://` 開頭，讀取時補上結尾的 `/`。
+網址必須是 `https://` 開頭、有主機名稱，不可含空白、引號、`<`、`>`、`\`、`?`、`#`；讀取時補上結尾的 `/`。
 
 ## 命令列
 
 | 指令 | 作用 |
 |---|---|
-| `starcore site` | 驗證文章並產生靜態網站到 `_site/`；`--starstrata-index`、`--starstrata-trending` 改讀本機的 starstrata 資料 |
-| `starcore meta` | 抓取所有文章的 repo 資訊，寫入 `repo_meta.json`。`--only-new` 只查還沒有資料的 repo |
+| `starcore site` | 驗證文章並產生靜態網站 |
+| `starcore meta` | 抓取所有文章的 repo 資訊，寫入 `repo_meta.json` |
 | `starcore notify --before <commit> --after <commit>` | 發送兩個 commit 之間新增文章的 Telegram 通知 |
 
-共用參數：`--config`（預設 `config.toml`）、`--articles`（預設 `articles`）、`--repo-meta`（預設 `repo_meta.json`）、`--tags`（預設 `tags.toml`）。
+共用參數放在指令名稱之前：`--config`（預設 `config.toml`）、`--articles`（預設 `articles`）、`--repo-meta`（預設 `repo_meta.json`）、`--tags`（預設 `tags.toml`）。
+
+| 指令 | 參數 |
+|---|---|
+| `site` | `--out`（預設 `_site`）、`--web`（預設 `web`）、`--assets`（預設 `assets`）；`--starstrata-index`、`--starstrata-trending` 改讀本機的 starstrata 資料 |
+| `meta` | `--only-new`：只查 `repo_meta.json` 還沒有的 repo |
+| `notify` | `--git-dir`（預設 `.`）：git repo 的目錄 |
 
 `meta` 需要環境變數 `GITHUB_TOKEN`。查公開 repo 用 workflow 的 `GITHUB_TOKEN` 即可。token 只從環境變數讀取，錯誤訊息與 log 不輸出 token。
 
 | 結束碼 | 意義 |
 |---|---|
 | `0` | 成功 |
-| `1` | `meta` 有 repo 查詢失敗，其他 repo 的結果照常寫入；或 `notify` 發送失敗 |
-| `2` | 設定、`tags.toml`、`repo_meta.json` 或文章有錯誤，或缺少環境變數，沒有產生任何輸出 |
+| `1` | `meta` 有 repo 查詢失敗，其他 repo 的結果照常寫入；或 `notify` 有訊息發送失敗，其他訊息照常發送 |
+| `2` | 輸入有錯誤，沒有產生任何輸出：設定、`tags.toml`、`repo_meta.json`、文章、`meta` 缺 `GITHUB_TOKEN`、`TELEGRAM_THREAD_ID` 不合法、輸出目錄不能取代、`notify` 的 git repo 或 `--after` 找不到 |
 
 ## repo 結構
 
@@ -113,7 +120,8 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 
 - skill 裡 `<!-- sync:start X -->` 到 `<!-- sync:end X -->` 之間的內容由 `tools/sync_skill.py` 產生，不手改。CI 執行 `sync_skill.py --check`，不一致時失敗。
 - skill 改了之後，從 repo 下載 SKILL.md 上傳到 claude.ai 更新。claude.ai 上的副本不手改。
-- `tags.toml` 格式不對時建置失敗：缺欄位、key 或 label 重複、同一個標籤出現在兩個分類、沒有 `required` 分類。
+- `tags.toml` 格式不對時建置失敗：缺欄位、未知的鍵、key 或 label 重複、同一個標籤出現在兩個分類、沒有 `required` 分類。
+- key 與標籤只能用小寫英數與 `-`（例如 `self-hosted`）：它們會出現在網址參數與文章的逗號清單裡。
 
 ## 文章格式
 
@@ -121,7 +129,7 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 
 | 欄位 | 必填 | 規則 |
 |---|---|---|
-| `title` | 是 | 項目名稱 |
+| `title` | 是 | 項目名稱，100 字以內 |
 | `summary` | 是 | 一句話，60 字以內，顯示在列表卡片 |
 | `discovered` | 是 | `YYYY-MM-DD` |
 | `repo` | 是 | `owner/name`，必須與檔案路徑 `articles/<owner>/<name>.md` 完全相同 |
@@ -132,19 +140,23 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 | `source_url` | 否 | `https://` 開頭 |
 
 - 欄位區只支援 `key: value`、`key: [a, b]` 與行尾 ` # 註解`（空白加 `#`；網址裡的 `/#/` 不算註解）。不引入 YAML 套件。
+- `title` 與 `summary` 不能含「空白 + `#`」：它會被當成註解截掉，所以直接報錯。`C#` 這類沒有前置空白的寫法可以。
 - `tags` 以外的欄位不能寫成清單。
-- 檔案路徑的 owner 與 name 只能用英數、`_`、`.`、`-`。`articles/` 底下其他層級的 `.md` 視為錯誤。
+- 檔案路徑的 owner 與 name 只能用英數、`_`、`.`、`-`。`articles/` 底下除了 `.gitkeep`，其他檔案（其他層級、副檔名不是小寫 `.md`）都視為錯誤。
+- 檔案用 UTF-8；開頭的 BOM 會被略過。
 - 不認得的欄位、缺欄位、值不合規則：建置失敗（結束碼 2），列出每篇的每個錯誤。同一個 repo（不分大小寫）有兩篇也失敗。
 - 標籤不在清單裡時，訊息寫明「先加進 tags.toml」。不做「只警告」的模式，避免篩選出現沒有分類的標籤。
 - 內文第一個 `#` 標題不輸出（頁面另外顯示），其他標題各下移一級（`##` → `h3`），讓頁面的 `h2` 是文章標題。
+- 內文不支援圖片，有圖片時建置失敗：圖片會讓讀者的瀏覽器連到第三方主機。
 
 ## 內文轉 HTML
 
-- 用 markdown-it-py，preset `commonmark` 加上 `table`；`html` 關閉，文章裡的 HTML 標籤只會顯示成文字。
-- 外部連結（`http://`、`https://`）加 `target="_blank" rel="noopener noreferrer"`。
+- 用 markdown-it-py，preset `commonmark` 加上 `table`；`html` 關閉，文章裡的 HTML 標籤只會顯示成文字。前端不經跳脫就插入轉出的 HTML，`html` 必須保持關閉。
+- 外部連結（scheme 是 `http` 或 `https`，不分大小寫；或 `//host` 開頭）加 `target="_blank" rel="noopener noreferrer"`。
 - 每個 `##` 段落產生 `id` 與目錄項目 `{ id, text }`：
   - `text` 是標題的純文字，不含 `**`、反引號等標記。
-  - `id` 去掉開頭的 emoji 與符號，重複時加 `-2`、`-3`；去掉後是空字串時用 `section`。
+  - `id` 去掉開頭的 emoji 與符號，轉成小寫；去掉後是空字串時用 `section`。
+  - 與前面的段落重複，或與頁面外框的 id（`render.py` 的 `RESERVED_IDS`，例如 `main`、`live`）相同時，加 `-2`、`-3`。測試檢查 `RESERVED_IDS` 涵蓋 `web/` 裡全小寫的 id。
 - 表格包一層 `<div class="md-table-wrap">`，窄螢幕可以水平捲動。
 
 ## repo 資訊
@@ -160,30 +172,34 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - repo 改名時 GitHub 會轉址；查到的 `nameWithOwner` 與文章的 `repo` 不同時（大小寫不同也算），記一行警告，提醒作者更新文章路徑。
 - `license` 用 SPDX 代碼；沒有授權資訊或 GitHub 判斷不出（`NOASSERTION`）時為 `null`。
 - `pushed_at` 是最後 push 的日期，依 `site.timezone` 換算。
-- 查詢失敗（連線錯誤、HTTP 錯誤、`NOT_FOUND` 以外的錯誤、格式不對）的 repo 沿用先前的資料，結束碼 `1`。每批獨立處理，一批失敗不影響其他批。5xx 與連線錯誤重試 3 次。
+- 查詢失敗（連線錯誤、HTTP 錯誤、`NOT_FOUND` 以外的錯誤、回應或欄位格式不對）的 repo 沿用先前的資料，結束碼 `1`。每批獨立處理，一批失敗不影響其他批。5xx 與連線錯誤最多嘗試 3 次。
 - 只保留目前有文章的 repo；文章刪除後，下次抓取時移除它的資料。
 - 文章有錯誤時不抓取，也不改寫 `repo_meta.json`。
 - 鍵依字母排序、縮排 1 格，每日的 diff 只顯示變動的欄位。
 - 文章在 `repo_meta.json` 沒有條目時，網站資料的 `repo_meta` 寫 `{ "missing": true }`。
+- 讀取時檢查每個條目：鍵是 `owner/name`；欄位正好是上面六個（或 `missing` 與 `fetched_at`）；`stars` 是非負整數、`archived` 是布林、`pushed_at` 是日期或 `null`、`fetched_at` 是含時區的 ISO 8601 時間。不符合時 `site` 與 `meta` 以結束碼 `2` 停止。
+- `data/meta.json` 的 `repo_meta_at` 取 `fetched_at` 時間上最晚的一筆。
 
 ## starstrata 連動
 
 建置時讀 starstrata 已發布的資料（`<starstrata.url>data/search-index.json` 與 `data/trending.json`），不改 starstrata 的程式：
 
 - `in_starstrata`：`search-index.json` 有這個 repo（不分大小寫），文章頁附上 starstrata 詳細頁的連結。
-- `trending`：在 `trending.json` 的任何一個榜上（任何期間、任何語言），卡片與文章頁顯示「今日上榜」。這取代標籤裡的 `#trending`。
+- `trending`：在 `trending.json` 的任何一個榜上（任何期間、任何語言），卡片與文章頁顯示「今日上榜」。`tags.toml` 不設 `trending` 標籤。
 - 只讀兩個欄位：`search-index.json` 每列的第一個值（`full_name`），`trending.json` 每筆的 `full_name`。
-- 兩個檔案各自處理。讀不到（連線失敗、HTTP 錯誤、不是 JSON、格式不符）時記警告，對應的欄位全部是 `false`，建置照常完成。5xx 與連線錯誤重試 3 次。
+- 兩個檔案各自處理。讀不到（連線失敗、HTTP 錯誤、不是 JSON、格式不符）時記警告，對應的欄位全部是 `false`，建置照常完成。5xx 與連線錯誤最多嘗試 3 次。
 - `starstrata.url` 是空字串時不讀取，兩個欄位都是 `false`。
 - `starcore site --starstrata-index <檔案> --starstrata-trending <檔案>` 改讀本機檔案，測試與離線建置用。
 - starstrata 那邊：作者短評（`notes.toml`）的 `article` 填 starcore 的文章網址即可連回來，不需要改 starstrata 的程式。
 
 ## 網站
 
-`starcore site` 清空輸出目錄，複製 `web/`、`assets/icon.svg` 與 `assets/social-preview.png`，填入 `index.html`，再寫入 `data/`。
+`starcore site` 在輸出目錄旁的暫存目錄建好網站，再整個換掉輸出目錄：複製 `web/`（含子目錄）、`assets/icon.svg` 與 `assets/social-preview.png`，填入 `index.html`，寫入 `data/`，最後放一個空的標記檔 `.starcore-site`。
 
-- 輸出目錄不是空的、也不是先前產生的網站（有 `index.html` 與 `data/`）時，拒絕清空，結束碼 `2`。
-- 所有文章通過驗證後才開始寫檔；有錯誤時不動輸出目錄。
+- 只取代空目錄或有 `.starcore-site` 的目錄；其他情況（有其他檔案、是檔案、是 symlink）拒絕，結束碼 `2`。
+- 輸出目錄與 `web/`、`assets/`、文章目錄重疊（相同或互相包含）時拒絕，結束碼 `2`。
+- 所有文章通過驗證後才開始寫檔。驗證失敗或寫檔失敗時，輸出目錄維持原樣，暫存目錄刪除。
+- `.starcore-site` 會跟著網站部署，內容是空的。
 - `repo_meta.json` 不存在時記警告，所有文章顯示查不到 repo 資訊。
 
 `index.html` 用 HTML 註解標出填入位置，未經處理時仍是合法的頁面：
@@ -202,12 +218,12 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 | `data/articles.json` | `items[]`，依 `discovered` 新到舊，同一天依 repo 名稱：`repo, title, summary, discovered, homepage, tags, rating（代碼）, source（代碼）, source_url, repo_meta, in_starstrata, trending, text` |
 | `data/articles/<owner>/<name>.json` | `{ repo, html, toc }` |
 
-- `text` 是內文的純文字（前 4,000 字），給搜尋用。文章數量是幾十篇，搜尋直接用 `articles.json`，不另外做索引。超過約 300 篇或 2MB 時再拆索引。
+- `text` 是內文的純文字（前 4,000 字），給搜尋用。搜尋直接用 `articles.json`，不另外做索引。
 - `rating`、`source` 輸出代碼（`must`、`rec`、`ref`、`watch`；`community`、`starstrata`、`other`），文字由 `tags.json` 依介面語言選用。
 
 ## 通知
 
-新文章 push 到 main 並部署後，由「地質學家」bot 發到 Telegram 群組的 starcore 主題：
+新文章 push 到 main 並部署後，發一則 Telegram 訊息：
 
 ```
 新收藏：NGINX（必備）
@@ -216,23 +232,29 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 https://xjin9612.github.io/starcore/#/a/nginx/nginx
 ```
 
-- 用 `git diff --find-renames --diff-filter=A <before> <after>` 找出新增的 `articles/<owner>/<name>.md`。修改舊文章、改名或搬移的文章不通知。
+- 用 `git diff --name-status --find-renames <before> <after>` 找出狀態為新增（`A`）的 `articles/<owner>/<name>.md`。以下情況不通知：
+  - 修改既有文章。
+  - git 判斷為改名或搬移（內容相似度 50% 以上）。
+  - `before` 已有同一個 repo（不分大小寫）的文章，例如只改大小寫的搬移。
+- 搬移時同時大幅改寫（相似度低於 50%）、刪除後在之後的 push 加回，都會再通知一次。
 - 一篇文章一則訊息。標籤列出文章的全部標籤。`site.locale` 為 `en` 時標題列改為 `New pick: NGINX (Must-have)`，摘要與標籤不變。
 - 文章網址是 `<site.url>#/a/<owner>/<name>`，各段 URL 編碼，與 `web/app.js` 的 `articleHref` 一致；改路由時兩邊一起改。`site.url` 是空字串時不附網址。
 - `before` 是全為 0 的 SHA（新分支）或找不到的 commit（force push）時記警告並略過，避免把既有文章都當成新文章。
+- `--git-dir` 不是 git repo、`after` 找不到時，結束碼 `2`。
 - 建置失敗的 push 不會部署，也不發通知；修正後的 push 裡那篇文章已不是新增，不會補發。
 - 重跑 workflow 會重複發送。
-- `site.yml` 的 `concurrency` 只保留一個排隊中的執行；排隊中的 push 執行被更新的執行取代時，那次 push 新增的文章不會通知。
-- 用 Bot API `sendMessage`，`parse_mode` 為 `HTML`，關閉連結預覽；標題與摘要做 HTML 跳脫。
-- 單則訊息超過 4096 字元時依行分段發送。每則最多嘗試 3 次：連線錯誤與 5xx 間隔 1、2 秒重試；429 且 `retry_after` 不超過 60 秒時等待後重試。
+- `site.yml` 的 `concurrency` 依序排隊，上限 100 個；超過上限時 GitHub 取消新的執行，那次 push 新增的文章不會通知。
+- 用 Bot API `sendMessage`，`parse_mode` 為 `HTML`，關閉連結預覽；標題、摘要、標籤與網址做 HTML 跳脫。
+- 某則訊息發送失敗時，其他文章照常發送，最後結束碼 `1`，log 列出失敗的 repo。
+- 單則訊息超過 4096 字元時依行分段發送。每則最多嘗試 3 次：連線錯誤與 5xx 間隔 1、2 秒重試；429 且 `retry_after` 是 0 到 60 的整數時等待後重試。
+- `title` 最多 100 字、`summary` 最多 60 字，通知訊息不會超過 4096 字元。分段時的硬切不避開 HTML 標籤與 entity。
 - `sendMessage` 不是冪等操作：Telegram 已收下但回應失敗時，重試會重複發送。
 - bot token 在請求網址裡，例外訊息與 log 不帶網址。
 - bot token、群組 id 放在 repo secrets：`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`。未設定時略過發送，結束碼 `0`。
 - 主題 id 放在 repository variable `TELEGRAM_THREAD_ID`。它不是祕密，可以寫進 log。規則與 starstrata 相同：
   - 沒有設定或只有空白：不帶 `message_thread_id`。群組開啟 Topics 時發到 General。
   - 去掉前後空白後只有 ASCII 數字、且大於 0：每則訊息與每個分段都帶 `message_thread_id`。
-  - 其他值：結束碼 `2`，不發送。不退回 General，避免訊息發錯主題卻沒人發現。
-- 三個專案共用同一個 bot 與群組，各自一個主題。
+  - 其他值：結束碼 `2`，不發送；沒有設定 token 時也一樣。不退回 General，避免訊息發錯主題卻沒人發現。
 
 ## 前端
 
@@ -257,19 +279,26 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 | workflow | 觸發 | 內容 |
 |---|---|---|
 | `ci.yml` | push 到 `main`、pull request | `sync_skill.py --check`、ruff、mypy、pytest、建置網站；另一個 job 跑瀏覽器測試 |
-| `site.yml` | push 到 `main`、每日排程、`workflow_dispatch` | 抓取 repo 資訊並 commit，建置網站並部署到 GitHub Pages |
+| `site.yml` | push 到 `main`、每日排程、`workflow_dispatch` | 檢查程式，抓取 repo 資訊並 commit，建置網站並部署到 GitHub Pages，push 時發送新文章通知 |
 
 - 第三方 action 一律固定到 commit SHA。
-- runner 固定為 `ubuntu-26.04`，不用 `ubuntu-latest`。uv 版本固定在 workflow 的 `UV_VERSION`。
+- runner 固定為 `ubuntu-26.04`，不用 `ubuntu-latest`。
+- uv 版本固定在兩個 workflow 的 `UV_VERSION`，setup-uv 設定 `require-checksums: true`。`UV_VERSION` 必須在 setup-uv 內建的 checksum 清單裡，否則 job 失敗。Dependabot 升級 setup-uv 時不會改 `UV_VERSION`，要手動改兩個 workflow；`pyproject.toml` 的 `uv_build` 範圍也要涵蓋同一個 minor 版本。
 - 相依套件用 `uv sync --locked` 安裝，`uv.lock` 過期時失敗。部署只安裝執行期相依（`--no-dev`）。
-- `site.yml` 只在 `main` 執行，設定 `concurrency`，同時只允許一個執行，後到的排隊等待。
+- `site.yml` 只在 `main` 執行。`concurrency` 同時只允許一個執行，其餘依序排隊（`queue: max`，上限 100 個）。
+- `site.yml` 的 `check` job 跑 `sync_skill.py --check`、ruff、mypy、pytest，失敗時不抓取 repo 資訊也不部署。瀏覽器測試只在 `ci.yml` 跑。
 - `site.yml` 的 `meta` job：
   - 排程與手動執行時查全部文章；push 時加 `--only-new`，只查新文章，新文章部署時就有 repo 資訊。
   - `repo_meta.json` 有變動才 commit，以 `github-actions[bot]` push 到 `main`；push 失敗時 rebase 後重試，最多 3 次。
   - 抓取部分失敗時照常 commit 已取得的資料，job 最後標為失敗。
   - `GITHUB_TOKEN` 權限為 `contents: write`。`GITHUB_TOKEN` push 的 commit 不會再觸發 workflow。
-- `build` job 在 `meta` 之後執行，checkout 分支最新的 commit；`meta` 失敗時仍用現有資料照常部署。
+- `build` job 在 `check` 與 `meta` 之後執行，checkout 分支最新的 commit；`meta` 失敗時仍用現有資料照常部署。
 - `notify` job 只在 push 時執行，在 `deploy` 成功後發送新文章通知。checkout 完整歷史，比較 `github.event.before` 與 `github.sha`。
 - 每日排程在 UTC 23:41，晚於 starstrata 的每日更新，「今日上榜」才會對上 starstrata 當天的榜單。
 - Dependabot 每週檢查 uv 套件與 GitHub Actions 的更新（`.github/dependabot.yml`）。
 - GitHub Pages 的來源要設成 GitHub Actions。
+- 改 workflow 後在本機用 actionlint 檢查。actionlint 1.7.12 還不認得 `ubuntu-26.04` 與 `concurrency.queue`，這兩項要忽略：
+
+```sh
+uvx --from actionlint-py actionlint -ignore 'label "ubuntu-26.04" is unknown' -ignore 'unexpected key "queue" for "concurrency" section'
+```
