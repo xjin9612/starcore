@@ -87,6 +87,11 @@ def article_url(site_url: str, repo: str) -> str:
     return site_url + "#/a/" + "/".join(quote(part, safe="") for part in repo.split("/"))
 
 
+def hashtag(tag: str) -> str:
+    """Telegram 的 hashtag 遇到 - 就結束，所以換成 _（self-hosted → #self_hosted）。"""
+    return "#" + tag.replace("-", "_")
+
+
 def message(article: Article, vocab: Vocab, locale: str, site_url: str) -> str:
     """HTML parse mode 的訊息。site_url 是空字串時不附文章網址。"""
     rating = next(r for r in vocab.ratings if r.key == article.rating)
@@ -94,7 +99,7 @@ def message(article: Article, vocab: Vocab, locale: str, site_url: str) -> str:
     lines = [
         html.escape(HEADINGS[locale].format(title=article.title, rating=name)),
         html.escape(article.summary),
-        html.escape(" ".join(f"#{t}" for t in article.tags)),
+        html.escape(" ".join(hashtag(t) for t in article.tags)),
     ]
     if site_url:
         lines.append(html.escape(article_url(site_url, article.repo)))

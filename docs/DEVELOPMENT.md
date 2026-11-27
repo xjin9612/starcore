@@ -259,7 +259,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
   - git 判斷為改名或搬移（內容相似度 50% 以上）。
   - `before` 已有同一個 repo（不分大小寫）的文章，例如只改大小寫的搬移。
 - 搬移時同時大幅改寫（相似度低於 50%）、刪除後在之後的 push 加回，都會再通知一次。
-- 一篇文章一則訊息。標籤列出文章的全部標籤。`site.locale` 為 `en` 時標題列改為 `New pick: NGINX (Must-have)`，摘要與標籤不變。
+- 一篇文章一則訊息。標籤列出文章的全部標籤；Telegram 的 hashtag 遇到 `-` 就結束，所以 `-` 換成 `_`（`self-hosted` 寫成 `#self_hosted`）。`site.locale` 為 `en` 時標題列改為 `New pick: NGINX (Must-have)`，摘要與標籤不變。
 - 文章網址是 `<site.url>#/a/<owner>/<name>`，各段 URL 編碼，與 `web/app.js` 的 `articleHref` 一致；改路由時兩邊一起改。`site.url` 是空字串時不附網址。
 - `before` 是全為 0 的 SHA（新分支）或找不到的 commit（force push）時記警告並略過，避免把既有文章都當成新文章。
 - `--git-dir` 不是 git repo、`after` 找不到時，結束碼 `2`。

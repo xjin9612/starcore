@@ -156,8 +156,8 @@ def test_tags_are_escaped() -> None:
     vocab = load_vocab(ROOT / "tags.toml")
     articles, _ = load_articles(FIXTURES / "articles", vocab)
     nginx = next(a for a in articles if a.repo == "nginx/nginx")
-    risky = nginx.__class__(**{**nginx.__dict__, "tags": ("a<b", "c&d")})
-    assert message(risky, vocab, "zh-TW", "").splitlines()[2] == "#a&lt;b #c&amp;d"
+    risky = nginx.__class__(**{**nginx.__dict__, "tags": ("a<b", "c&d", "multi-lang")})
+    assert message(risky, vocab, "zh-TW", "").splitlines()[2] == "#a&lt;b #c&amp;d #multi_lang"
 
 
 Install = Callable[..., Fake]
@@ -193,7 +193,7 @@ def test_one_message_per_new_article(repo: Path, bot: Install) -> None:
     assert body["text"] == (
         "新收藏：Firecrawl（推薦）\n"
         "一個 API 搜尋、爬取並轉成 LLM 可用格式的網頁資料服務\n"
-        "#typescript #api #ai #self-hosted #stable\n"
+        "#typescript #api #ai #self_hosted #stable\n"
         f"{SITE}#/a/firecrawl/firecrawl"
     )
 
