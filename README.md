@@ -38,7 +38,7 @@ The ratings, sources and tags come from `tags.toml`, the single source of truth.
 5. The `Site` workflow commits `repo_meta.json` to `main` as `github-actions[bot]`. If a ruleset protects `main`, allow that push, for example by not requiring pull requests for it.
 6. Optional: set up [Telegram](#telegram).
 
-The `Site` workflow runs on every push to `main`, every day at 23:41 UTC (07:41 in `Asia/Taipei`), and on demand from the Actions tab. GitHub may delay scheduled runs under high load. Each run:
+The `Site` workflow runs on every push to `main`, every day at 23:41 UTC (07:41 in `Asia/Taipei`), and on demand from the Actions tab. GitHub may [delay scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) under high load. Each run:
 
 - runs the linters and unit tests, and stops if they fail;
 - fetches repo info and commits `repo_meta.json` (on a push, only for new articles);
@@ -57,7 +57,7 @@ Create these in Settings → Secrets and variables → Actions:
 
 Without the two secrets, no messages are sent. Without `TELEGRAM_THREAD_ID`, messages go to General. Any value that is not a positive integer makes `notify` exit with code `2` without sending anything, even when the secrets are not set. The [starstrata README](https://github.com/xjin9612/starstrata#telegram) shows how to find the chat ID and topic ID.
 
-Editing an existing article does not send a message. Re-running a workflow sends the messages again.
+Editing an existing article does not send a message.
 
 ## Configuration
 
@@ -90,6 +90,23 @@ GITHUB_TOKEN=<token> uv run starcore meta     # fetch repo info into repo_meta.j
 | `0` | Success |
 | `1` | Some repos could not be fetched (the others are saved), or some Telegram messages failed (the others are sent) |
 | `2` | Invalid settings, `tags.toml`, `repo_meta.json`, articles or environment variable, an output directory that cannot be replaced, or a git error in `notify`; nothing was written |
+
+## Privacy and security
+
+- Tokens: the workflows use the `GITHUB_TOKEN` that GitHub Actions provides, and read the Telegram bot token and chat ID from repo secrets. Tokens are never written to logs or error messages.
+- Public data: the site, the articles and `repo_meta.json` are public. The build also reads starstrata's published data files.
+- Permissions: workflows can only read the repo by default. The `meta` job can write contents, to commit `repo_meta.json`. The `deploy` job can write Pages and request an OIDC token, as GitHub Pages deployment requires.
+- In the browser: the site loads nothing from other hosts and has no analytics. It keeps the theme choice in `localStorage` and the page state in `sessionStorage`.
+
+## Known limitations
+
+- In a public repo, GitHub [disables scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without repository activity. If the schedule stops, enable the workflow again from the Actions tab.
+- Repo info is refreshed once a day, and on a push only for new articles.
+- Articles are written in Traditional Chinese whatever `site.locale` is, and cannot contain images.
+- If a push fails to build, its new articles are not announced, and the push that fixes it does not announce them either. Re-running a workflow sends the messages again.
+- Moving an article while rewriting most of it counts as a new article and sends a message.
+
+## Development
 
 Development setup, tests and the data formats are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (Traditional Chinese).
 

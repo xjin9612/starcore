@@ -2,6 +2,28 @@
 
 本文件說明開發環境、文章格式、網站資料與建置流程。使用方式見 [README](../README.zh-TW.md)。
 
+## 運作流程
+
+`Site` workflow 由 push 到 `main`、每日排程或手動執行觸發：
+
+```mermaid
+flowchart LR
+  trigger["push／每日排程／手動"] --> check["check：sync_skill、ruff、mypy、pytest"]
+  check --> meta["meta：starcore meta"]
+  graphql[("GitHub GraphQL")] --> meta
+  meta -->|"commit repo_meta.json"| main[("main")]
+  check --> build["build：starcore site"]
+  meta --> build
+  main --> build
+  strata[("starstrata 已發布的資料")] --> build
+  build --> deploy["deploy"] --> pages[("GitHub Pages")]
+  deploy -->|"只在 push 時"| notify["notify：starcore notify"] --> telegram[("Telegram")]
+```
+
+- `check` 失敗時其餘 job 都不執行。
+- `meta` 失敗時 `build` 照常執行，用 `main` 上現有的 `repo_meta.json`。
+- `notify` 只在 push 觸發、且 `deploy` 成功時執行。
+
 ## 開發環境
 
 需要 Python 3.14 以上與 [uv](https://docs.astral.sh/uv/)，以及 Node.js。`tests/test_i18n.py` 用 `node` 讀取 `web/i18n.js`，不需要 npm 套件。

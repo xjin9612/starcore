@@ -38,7 +38,7 @@ starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一
 5. `Site` workflow 會以 `github-actions[bot]` 把 `repo_meta.json` commit 到 `main`。若 `main` 有 ruleset 保護，要允許這個 push，例如不要求它走 pull request。
 6. 選用：設定 [Telegram](#telegram)。
 
-`Site` workflow 在每次 push 到 `main`、每天 UTC 23:41（`Asia/Taipei` 07:41）執行，也可以在 Actions 分頁手動執行。GitHub 負載高時會延後排程的執行。每次執行：
+`Site` workflow 在每次 push 到 `main`、每天 UTC 23:41（`Asia/Taipei` 07:41）執行，也可以在 Actions 分頁手動執行。GitHub 負載高時會[延後排程的執行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。每次執行：
 
 - 執行靜態檢查與單元測試，失敗時停止；
 - 抓取 repo 資訊並 commit `repo_meta.json`（push 時只查新文章）；
@@ -57,7 +57,7 @@ starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一
 
 沒有兩個 secret 時不發送。沒有 `TELEGRAM_THREAD_ID` 時發到 General。值不是正整數時，即使沒有設定 secrets，`notify` 也以結束碼 `2` 結束，不發送任何訊息。查詢 chat ID 與主題 ID 的方法見 [starstrata 的 README](https://github.com/xjin9612/starstrata/blob/main/README.zh-TW.md#telegram)。
 
-修改既有文章不發訊息。重跑 workflow 會重複發送。
+修改既有文章不發訊息。
 
 ## 設定
 
@@ -90,6 +90,23 @@ GITHUB_TOKEN=<token> uv run starcore meta     # 抓取 repo 資訊寫入 repo_me
 | `0` | 成功 |
 | `1` | 部分 repo 查詢失敗（其他照常寫入），或部分 Telegram 訊息發送失敗（其他照常發送） |
 | `2` | 設定、`tags.toml`、`repo_meta.json`、文章或環境變數有錯誤，輸出目錄不能取代，或 `notify` 的 git 錯誤；沒有寫入任何東西 |
+
+## 隱私與安全
+
+- token：workflow 使用 GitHub Actions 提供的 `GITHUB_TOKEN`，Telegram 的 bot token 與 chat ID 從 repo secrets 讀取。token 不會寫進 log 或錯誤訊息。
+- 公開的資料：網站、文章與 `repo_meta.json` 都是公開的。建置時也會讀取 starstrata 公開的資料檔。
+- 權限：workflow 預設只能讀取 repo。`meta` job 可以寫入內容，用來 commit `repo_meta.json`。`deploy` job 可以寫入 Pages 並取得 OIDC token，這是 GitHub Pages 部署的要求。
+- 瀏覽器端：網站不從其他主機載入任何東西，也沒有分析工具。主題選擇存在 `localStorage`，頁面狀態存在 `sessionStorage`。
+
+## 已知限制
+
+- 公開 repo 連續 60 天沒有活動時，GitHub 會[停用排程](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。排程停止時，到 Actions 分頁重新啟用。
+- repo 資訊一天更新一次；push 時只查新文章。
+- 文章一律是繁體中文，不受 `site.locale` 影響，內文不能放圖片。
+- push 建置失敗時，那次新增的文章不發訊息，修正後的 push 也不會補發。重跑 workflow 會重複發送。
+- 搬移文章時同時大幅改寫，會被當成新文章並發送訊息。
+
+## 開發
 
 開發環境、測試與資料格式見 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
