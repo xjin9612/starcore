@@ -37,13 +37,13 @@ def blocks(vocab: Vocab) -> dict[str, str]:
         "",
         "### 規則（必須遵守）",
         "",
-        f"1. 每篇必須包含一個「{'」或「'.join(vocab.required_labels)}」標籤。",
+        f"1. 每篇至少包含一個「{'」或「'.join(vocab.required_labels)}」標籤。",
         f"2. 每篇 {TAGS_MIN} 到 {TAGS_MAX} 個標籤。",
         "3. 組合：技術類別 + 項目類型 + 狀態 + 其他（選填）。",
         "4. 「熱門」與「已封存」由網站自動判斷，不要寫進 tags。",
     ]
     for c in vocab.categories:
-        title = f"### {c.label}" + ("（必選一個）" if c.required else "")
+        title = f"### {c.label}" + ("（至少選一個）" if c.required else "")
         t += ["", title, "", "| 標籤 | 說明 |", "|---|---|"]
         t += [f"| `{x.tag}` | {cell(x.desc)} |" for x in c.tags]
     return {"ratings": "\n".join(r), "sources": "\n".join(s), "tags": "\n".join(t)}

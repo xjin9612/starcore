@@ -193,7 +193,7 @@ def test_tags_overview(page: Page, base_url: str) -> None:
     headings = page.evaluate(
         "[...document.querySelectorAll('.tag-cat h3')].map(h => h.firstChild.textContent)"
     )
-    expect(page.locator(".tag-cat h3 small")).to_have_text(["每篇必有一個"])
+    expect(page.locator(".tag-cat h3 small")).to_have_text(["每篇至少選一個"])
     assert headings == [
         "程式語言 & 框架",
         "項目類型",
