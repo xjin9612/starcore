@@ -10,9 +10,10 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from tests.e2e.conftest import (
+    LIST_VIEW,
     OpenPage,
     Tracker,
     cards,
@@ -22,6 +23,7 @@ from tests.e2e.conftest import (
     hold_data,
     kpi_values,
     loaded,
+    next_frames,
     patch_json,
 )
 from tests.support import STARFAULT_URL, STARSTRATA_URL
@@ -322,21 +324,51 @@ def test_search_text_loads_on_first_search(page: Page, base_url: str) -> None:
     assert sum(u.endswith("/data/search.json") for u in requested) == 1
 
 
-def test_search_retry_after_search_text_failure(
+def test_search_without_search_text_still_finds_titles(
     page: Page, base_url: str, trackers: dict[Page, Tracker]
 ) -> None:
     page.route("**/data/search.json", lambda route: route.abort())
     goto(page, base_url)
     expect_cards(page, 10)
     page.click("#q")
-    page.keyboard.type("playwright")
-    expect(page.locator(".dd-empty span")).to_have_text("文章索引讀取失敗")
+    page.keyboard.type("nginx")
+    expect(page.locator(".dd-item")).to_have_count(1)
+    assert dd_names(page) == ["NGINX"]
+    note = page.locator("#qFoot .dd-note")
+    expect(note.locator("span")).to_have_text("內文搜尋暫時無法使用")
+    expect(note.locator("#qRetry")).to_have_text("重試")
+    page.fill("#q", "playwright")
+    expect(page.locator(".dd-empty")).to_have_text("找不到符合「playwright」的文章")
+    expect(note).to_be_visible()
     page.unroute("**/data/search.json")
     page.click("#qRetry")
     expect(page.locator(".dd-item")).to_have_count(1)
     assert dd_names(page) == ["Firecrawl"]
-    trackers[page].errors.clear()
+    expect(note).to_have_count(0)
+    expect(page.locator("#q")).to_be_focused()
     trackers[page].failed.clear()
+
+
+def test_search_with_malformed_search_text_still_finds_titles(page: Page, base_url: str) -> None:
+    page.route("**/data/search.json", lambda route: route.fulfill(json={}))
+    goto(page, base_url)
+    page.click("#q")
+    page.keyboard.type("nginx")
+    expect(page.locator(".dd-item")).to_have_count(1)
+    expect(page.locator("#qFoot .dd-note span")).to_have_text("內文搜尋暫時無法使用")
+
+
+def test_search_with_malformed_articles_shows_the_error(
+    page: Page, base_url: str, trackers: dict[Page, Tracker]
+) -> None:
+    patch_json(page, "articles", lambda data: {})
+    goto(page, base_url)
+    expect(page.locator("#view [data-retry]")).to_be_visible()
+    page.click("#q")
+    page.keyboard.type("nginx")
+    expect(page.locator(".dd-empty span")).to_have_text("文章索引讀取失敗")
+    expect(page.locator("#qRetry")).to_be_visible()
+    trackers[page].errors.clear()  # app.js 以 console.error 記下列表頁的讀取失敗
 
 
 def test_search_shows_first_results_only(page: Page, base_url: str) -> None:
@@ -361,6 +393,36 @@ def test_search_marks_match_in_original_text(page: Page, base_url: str) -> None:
     page.click("#q")
     page.keyboard.type("nginx")
     expect(page.locator(".dd-item .dd-name mark")).to_have_text("NGINX")
+
+
+@pytest.mark.parametrize("key", ["Tab", "Escape"])
+def test_search_stays_closed_when_the_index_arrives_later(
+    page: Page, base_url: str, key: str
+) -> None:
+    held: list[Route] = []
+    page.route("**/data/search.json", lambda route: held.append(route))
+    goto(page, base_url)
+    with page.expect_request("**/data/search.json"):
+        page.click("#q")
+    page.keyboard.type("nginx")
+    expect(page.locator("#qPanel .dd-empty")).to_have_text("載入文章索引中…")
+    if key == "Escape":
+        # Chromium 的 Esc 會清空搜尋框；擋下預設動作，模擬 Esc 後保留文字的瀏覽器
+        page.evaluate(
+            "document.querySelector('#q').addEventListener('keydown',"
+            " e => { if (e.key === 'Escape') e.preventDefault(); })"
+        )
+    page.keyboard.press(key)
+    expect(page.locator("#qPanel")).to_be_hidden()
+    held[0].fallback()
+    page.wait_for_function("idxState === 'ready'")
+    next_frames(page)
+    expect(page.locator("#qPanel")).to_be_hidden()
+    expect(page.locator("#q")).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#live")).not_to_contain_text("符合")
+    if key == "Escape":
+        page.fill("#q", "nginx")
+        expect(page.locator(".dd-item")).to_have_count(1)
 
 
 def test_search_closes_when_focus_leaves(page: Page, base_url: str) -> None:
@@ -409,8 +471,14 @@ def test_state_error(page: Page, base_url: str, trackers: dict[Page, Tracker]) -
 
 EN_CASES = [
     ("#/", "normal"),
+    ("#/", "list-view"),
+    ("#/", "more"),
     ("#/", "empty"),
     ("#/", "error"),
+    ("#/", "search-results"),
+    ("#/", "search-none"),
+    ("#/", "search-failed"),
+    ("#/", "search-text-failed"),
     ("#/?tags=ai&rating=rec", "normal"),
     ("#/tags", "normal"),
     ("#/a/nginx/nginx", "normal"),
@@ -419,21 +487,48 @@ EN_CASES = [
 ]
 
 
+def search_for(page: Page, text: str) -> None:
+    page.click("#q")
+    page.keyboard.type(text)
+    expect(page.locator("#qPanel .dd-item, #qPanel .dd-empty").first).to_be_visible()
+    expect(page.locator("#qPanel")).not_to_contain_text("Loading")
+
+
 @pytest.mark.parametrize(("route", "state"), EN_CASES)
 def test_english_has_no_chinese(
     page: Page, server_url: str, trackers: dict[Page, Tracker], route: str, state: str
 ) -> None:
     site = "empty-en" if state == "empty" else "en"
-    if state == "error":
+    if state in ("error", "search-failed"):
         fail_data(page)
-    goto(page, f"{server_url}{site}/{route}")
-    if route == "#/" and state == "normal":
+    elif state == "search-text-failed":
+        page.route("**/data/search.json", lambda route: route.abort())
+    elif state == "list-view":
+        page.add_init_script(LIST_VIEW)
+    if state == "more":
+        open_many(page, f"{server_url}{site}/")
+        expect(page.locator("#moreBtn")).to_have_text("Show more (36 left)")
+    else:
+        goto(page, f"{server_url}{site}/{route}")
+    if state in ("normal", "list-view") and route == "#/":
         page.click('[data-tagpanel="toggle"]')
         expect(page.locator("#tagPanel")).to_be_visible()
+    if state == "search-results":
+        search_for(page, "ai")
+        expect(page.locator(".dd-foot")).to_be_visible()
+    elif state == "search-none":
+        search_for(page, "zzzz")
+    elif state == "search-failed":
+        search_for(page, "nginx")
+        expect(page.locator("#qRetry")).to_be_visible()
+    elif state == "search-text-failed":
+        search_for(page, "nginx")
+        expect(page.locator(".dd-note #qRetry")).to_be_visible()
     bad = sorted(set(CJK.findall(page.evaluate(NO_CJK_JS))))
     assert not bad, f"英文版殘留中文 {route} {state}: {''.join(bad)[:40]}"
-    if state == "error":
+    if state in ("error", "search-failed"):
         trackers[page].errors.clear()
+    if state in ("error", "search-failed", "search-text-failed"):
         trackers[page].failed.clear()
 
 
@@ -441,14 +536,24 @@ def test_english_has_no_chinese(
 
 
 @pytest.mark.parametrize(
-    "route", ["#/", "#/?tags=ai,python&rating=rec", "#/tags", "#/a/firecrawl/firecrawl"]
+    ("route", "view"),
+    [
+        ("#/", "cards"),
+        ("#/", "list"),
+        ("#/?tags=ai,python&rating=rec", "cards"),
+        ("#/?tags=ai,python&rating=rec", "list"),
+        ("#/tags", "cards"),
+        ("#/a/firecrawl/firecrawl", "cards"),
+    ],
 )
 @pytest.mark.parametrize("width", [360, 390, 768, 1100, 1440, 2560])
 @pytest.mark.parametrize("site", ["zh", "en"])
 def test_no_horizontal_scroll(
-    open_page: OpenPage, server_url: str, site: str, width: int, route: str
+    open_page: OpenPage, server_url: str, site: str, width: int, route: str, view: str
 ) -> None:
     page = open_page(width, 800)
+    if view == "list":
+        page.add_init_script(LIST_VIEW)
     goto(page, f"{server_url}{site}/{route}")
     if route.startswith("#/?") or route == "#/":
         page.click('[data-tagpanel="toggle"]')
@@ -456,7 +561,7 @@ def test_no_horizontal_scroll(
     for scheme in ("light", "dark"):
         page.emulate_media(color_scheme=scheme)
         sw = page.evaluate("document.documentElement.scrollWidth")
-        assert sw <= width, f"{width}px 無橫向捲動 {site} {route} {scheme} {sw}"
+        assert sw <= width, f"{width}px 無橫向捲動 {site} {route} {view} {scheme} {sw}"
 
 
 @pytest.mark.parametrize("site", ["zh", "en"])
@@ -636,6 +741,13 @@ def scroll_to_more(page: Page) -> None:
     page.locator("#listMore").scroll_into_view_if_needed()
 
 
+def scroll_to_bottom(page: Page) -> None:
+    """捲到頁底，等到自動載入對這個位置的判斷已經執行。"""
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_function("innerHeight + scrollY >= document.documentElement.scrollHeight - 1")
+    next_frames(page)
+
+
 def test_list_loads_more_when_scrolled(page: Page, base_url: str) -> None:
     open_many(page, base_url)
     expect_cards(page, 24)
@@ -655,8 +767,7 @@ def test_auto_loading_stops_so_the_footer_is_reachable(page: Page, base_url: str
     for n in (48, 72, 96):
         scroll_to_more(page)
         expect_cards(page, n)
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-    page.wait_for_timeout(300)
+    scroll_to_bottom(page)
     expect_cards(page, 96)
     expect(page.locator(".foot")).to_be_in_viewport()
     page.click("#moreBtn")
@@ -681,6 +792,48 @@ def test_loading_more_keeps_focus(page: Page, base_url: str) -> None:
     scroll_to_more(page)
     expect_cards(page, 48)
     expect(last).to_be_focused()
+
+
+def test_auto_loading_continues_while_the_button_stays_in_range(
+    open_page: OpenPage, base_url: str
+) -> None:
+    """視窗很高時，接上一批後按鈕仍在判定範圍內，要重新觀察才會再接下一批。"""
+    page = open_page(1440, 3000)
+    open_many(page, base_url)
+    scroll_to_more(page)
+    expect_cards(page, 60)
+
+
+def test_removing_a_tag_from_an_unrendered_card_moves_focus_to_the_tag_button(
+    page: Page, base_url: str
+) -> None:
+    open_many(page, base_url)
+    goto(page, base_url + "#/?tags=cpp")
+    expect_cards(page, 6)
+    page.locator('#view .card [data-tag="cpp"]').last.click()
+    page.wait_for_function("location.hash === '#/'")
+    expect_cards(page, 24)
+    expect(page.locator('[data-tagpanel="toggle"]')).to_be_focused()
+
+
+def test_auto_loading_cap_counts_batches_of_the_current_view(page: Page, base_url: str) -> None:
+    """卡片檢視載入 72 篇後改成列表檢視並重新整理：還原 72 列，自動載入只補到 192 列。"""
+    open_many(page, base_url, 250)
+    for n in (48, 72):
+        scroll_to_more(page)
+        expect_cards(page, n)
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_function("window.scrollY === 0")
+    page.add_init_script(LIST_VIEW)
+    page.reload()
+    loaded(page)
+    expect_rows(page, 72)
+    for n in (120, 168, 192):
+        scroll_to_more(page)
+        expect_rows(page, n)
+    scroll_to_bottom(page)
+    expect_rows(page, 192)
+    expect(page.locator("#listMore .list-status")).to_have_text("已顯示 192 / 250 篇")
 
 
 def test_filter_change_starts_from_the_first_batch(page: Page, base_url: str) -> None:
@@ -718,8 +871,6 @@ def test_short_lists_have_no_more_section(page: Page, base_url: str) -> None:
 
 # ---------------------------------------------------------------- 列表檢視
 
-LIST_VIEW = "localStorage.setItem('starcore-view', 'list')"
-
 
 def expect_rows(page: Page, n: int) -> None:
     expect(page.locator("#view ol.rows > li")).to_have_count(n)
@@ -733,6 +884,11 @@ def test_list_view_toggle_is_remembered(page: Page, base_url: str) -> None:
     expect(page.locator('[data-view="list"]')).to_be_focused()
     expect(page.locator('[data-view="list"]')).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("location.hash") == "#/", "檢視方式不寫進網址"
+    assert page.evaluate("localStorage.getItem('starcore-view')") == "list"
+    page.reload()
+    loaded(page)
+    expect_rows(page, 10)
+    expect(page.locator('[data-view="list"]')).to_have_attribute("aria-pressed", "true")
     row = page.locator('.row[data-repo="nginx/nginx"]')
     expect(row.locator(".name a")).to_have_text("NGINX")
     expect(row.locator(".repo-name")).to_have_text("nginx/nginx")
@@ -747,6 +903,47 @@ def test_list_view_toggle_is_remembered(page: Page, base_url: str) -> None:
     expect_cards(page, 10)
 
 
+FILTERS_STUCK_JS = """() => {
+  const f = document.querySelector('#filters');
+  return Math.abs(f.getBoundingClientRect().top - parseFloat(getComputedStyle(f).top)) < 1
+    && Math.abs(document.querySelector('.summary-line').getBoundingClientRect().top
+      - f.getBoundingClientRect().bottom) < 20;
+}"""
+
+
+@pytest.mark.parametrize(
+    ("start", "loaded_n", "switch_to", "first_batch", "status"),
+    [
+        ("cards", 48, "list", 48, "已顯示 48 / 60 篇"),
+        ("list", 60, "cards", 24, "已顯示 24 / 60 篇"),
+    ],
+)
+def test_switching_view_starts_from_the_first_batch_at_the_list_top(
+    open_page: OpenPage,
+    base_url: str,
+    start: str,
+    loaded_n: int,
+    switch_to: str,
+    first_batch: int,
+    status: str,
+) -> None:
+    page = open_page(1440, 700)
+    if start == "list":
+        page.add_init_script(LIST_VIEW)
+    open_many(page, base_url)
+    items = page.locator("#listItems > li")
+    scroll_to_more(page)
+    expect(items).to_have_count(loaded_n)
+    button = page.locator(f'[data-view="{switch_to}"]')
+    button.click()
+    expect(items).to_have_count(first_batch)
+    expect(page.locator("#listMore .list-status")).to_have_text(status)
+    expect(button).to_be_focused()
+    assert page.evaluate(FILTERS_STUCK_JS), "捲回清單開頭，篩選列停在吸頂的位置"
+    next_frames(page)
+    expect(items).to_have_count(first_batch)
+
+
 def test_list_view_loads_twice_as_many_per_batch(page: Page, base_url: str) -> None:
     page.add_init_script(LIST_VIEW)
     open_many(page, base_url, 250)
@@ -755,8 +952,7 @@ def test_list_view_loads_twice_as_many_per_batch(page: Page, base_url: str) -> N
     for n in (96, 144, 192):
         scroll_to_more(page)
         expect_rows(page, n)
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-    page.wait_for_timeout(300)
+    scroll_to_bottom(page)
     expect_rows(page, 192)
     page.click("#moreBtn")
     expect_rows(page, 240)
@@ -779,12 +975,76 @@ def test_list_view_back_restores_rows(page: Page, base_url: str) -> None:
     scroll_to_more(page)
     expect_rows(page, 60)
     target = page.locator("#view .row .name a").nth(50)
+    target.scroll_into_view_if_needed()
+    y = page.evaluate("window.scrollY")
+    assert y > 0
     target.click()
     page.wait_for_function("location.hash.startsWith('#/a/')")
     page.go_back()
     page.wait_for_function("location.hash === '#/'")
     expect_rows(page, 60)
+    page.wait_for_function(f"Math.abs(window.scrollY - {y}) <= 2")
     expect(page.locator("#view .row .name a").nth(50)).to_be_focused()
+
+
+# 每列看得到的格子（含超出格子的內容）互不重疊、標籤沒有被截斷，並回傳最窄的摘要寬度
+ROW_LAYOUT_JS = """() => {
+  const extent = el => {
+    let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+    for (const e of [el, ...el.querySelectorAll('*')]) {
+      if (e.closest('.sr') || !e.checkVisibility()) continue;
+      const q = e.getBoundingClientRect();
+      if (!q.width || !q.height) continue;
+      l = Math.min(l, q.left); r = Math.max(r, q.right);
+      t = Math.min(t, q.top); b = Math.max(b, q.bottom);
+    }
+    return { l, r, t, b };
+  };
+  const bad = [];
+  let minSum = Infinity;
+  document.querySelectorAll('#view .row').forEach(row => {
+    const cells = [...row.children].filter(c => c.checkVisibility())
+      .map(c => [c.className, extent(c)]);
+    cells.forEach(([a, A], i) => cells.slice(i + 1).forEach(([b, B]) => {
+      if (A.l < B.r - 0.5 && B.l < A.r - 0.5 && A.t < B.b - 0.5 && B.t < A.b - 0.5)
+        bad.push(`${row.dataset.repo} ${a}／${b}`);
+    }));
+    const tags = row.querySelector('.tags');
+    if (tags.checkVisibility() && tags.scrollWidth > tags.clientWidth + 1)
+      bad.push(`${row.dataset.repo} 標籤被截斷`);
+    minSum = Math.min(minSum, row.querySelector('.sum').getBoundingClientRect().width);
+  });
+  return { bad, minSum };
+}"""
+
+
+@pytest.mark.parametrize("width", [390, 721, 768, 1000, 1100, 1101, 1280, 1281, 1440])
+@pytest.mark.parametrize("site", ["zh", "en"])
+def test_list_view_columns_fit(open_page: OpenPage, server_url: str, site: str, width: int) -> None:
+    page = open_page(width, 800)
+    page.add_init_script(LIST_VIEW)
+    goto(page, f"{server_url}{site}/#/")
+    expect_rows(page, 10)
+    result = page.evaluate(ROW_LAYOUT_JS)
+    assert result["bad"] == [], f"列表檢視的格子重疊 {site} {width}"
+    assert result["minSum"] >= 200, f"摘要寬度 {result['minSum']} {site} {width}"
+    assert page.evaluate("document.documentElement.scrollWidth") <= width, "沒有橫向捲軸"
+    tags_shown = page.locator("#view .row .tags").first.is_visible()
+    assert tags_shown == (width > 1280), "1280px 以下不顯示標籤"
+
+
+def test_list_view_hover_and_focus_stay_inside_the_rounded_frame(page: Page, base_url: str) -> None:
+    page.add_init_script(LIST_VIEW)
+    goto(page, base_url)
+    assert page.evaluate("getComputedStyle(document.querySelector('.rows')).overflow") == "hidden"
+    page.locator("#view .row .name a").first.focus()
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")
+    row = page.locator("#view .row").first
+    expect(row).to_have_css("outline-style", "solid")
+    width = float(row.evaluate("e => parseFloat(getComputedStyle(e).outlineWidth)"))
+    offset = float(row.evaluate("e => parseFloat(getComputedStyle(e).outlineOffset)"))
+    assert width > 0 and offset <= -width, "焦點外框畫在列的範圍內，不被 .rows 裁掉"
 
 
 def test_list_view_on_phone(open_page: OpenPage, base_url: str) -> None:
@@ -798,6 +1058,49 @@ def test_list_view_on_phone(open_page: OpenPage, base_url: str) -> None:
     for hidden in (".tags", ".r-stars", ".r-date"):
         expect(row.locator(hidden)).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "不出現水平捲動"
+
+
+# ---------------------------------------------------------------- 資料跳脫
+
+XSS = '"><img src=x onerror=window.__x=1>'
+
+
+def test_article_data_is_escaped_everywhere(page: Page, base_url: str) -> None:
+    def articles(data: Any) -> Any:
+        for item in data["items"]:
+            item["title"] += XSS
+            item["summary"] += XSS
+        return data
+
+    def search(data: Any) -> Any:
+        for item in data["items"]:
+            item["text"] = "playwright " + XSS + item["text"]
+        return data
+
+    patch_json(page, "articles", articles)
+    patch_json(page, "search", search)
+    injected = page.locator("#view img, #qPanel img")
+    goto(page, base_url)
+    expect_cards(page, 10)
+    expect(injected).to_have_count(0)
+    page.click('[data-view="list"]')
+    expect_rows(page, 10)
+    expect(page.locator("#view .row .name").first).to_contain_text(XSS)
+    expect(injected).to_have_count(0)
+    page.click("#q")
+    page.keyboard.type("onerror")
+    expect(page.locator(".dd-item")).to_have_count(8)
+    expect(injected).to_have_count(0)
+    page.fill("#q", "playwright")
+    expect(page.locator(".dd-snip").first).to_contain_text(XSS)
+    expect(injected).to_have_count(0)
+    page.fill("#q", "")
+    goto(page, base_url + "#/a/obra/superpowers")
+    page.locator(".related .card .name a").first.click()
+    expect(page.locator(".back")).to_contain_text(XSS)
+    expect(page.locator(".a-mini-back")).to_contain_text(XSS)
+    expect(injected).to_have_count(0)
+    assert page.evaluate("window.__x") is None
 
 
 # ---------------------------------------------------------------- 頁尾

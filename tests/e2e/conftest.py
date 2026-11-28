@@ -252,6 +252,15 @@ def expect_cards(page: Page, n: int) -> None:
     expect(page.locator("#view .grid > li")).to_have_count(n)
 
 
+# 在 add_init_script 使用：開啟前先把檢視方式設成列表。
+LIST_VIEW = "localStorage.setItem('starcore-view', 'list')"
+
+
+def next_frames(page: Page) -> None:
+    """等兩次畫面更新。前一次更新產生的 IntersectionObserver 回呼這時已經執行完。"""
+    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
 def goto(page: Page, url: str) -> None:
     """開啟網址並等頁面畫完。只改 hash 時不會重新載入，先清空 #view 才分得出新舊頁面。"""
     page.evaluate("document.querySelector('#view')?.replaceChildren()")

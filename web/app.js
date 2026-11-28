@@ -121,7 +121,7 @@ const tagTitle = tag => VOCAB.tagInfo[tag]?.desc || '';
 
 /* =====================================================================
  * 路由與歷史紀錄
- * history.state 存 { id, from }；捲動位置、點過的連結、標籤面板開合存在 entryStore[id]，
+ * history.state 存 { id, from }；捲動位置、點過的連結、標籤面板開合、已顯示篇數存在 entryStore[id]，
  * 並寫進 sessionStorage，重新整理也能還原。
  * ===================================================================== */
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -220,7 +220,7 @@ function cardHtml(a, route) {
   </article></li>`;
 }
 
-// 列表檢視的一列：標籤最多 2 個，才不會被欄寬截斷；窄螢幕只留標題、推薦程度與摘要
+// 列表檢視的一列。標籤只取前 2 個：欄寬放不下更多
 function rowHtml(a, route) {
   const sel = new Set(route?.tags || []);
   const m = a.repo_meta || {};
@@ -350,10 +350,10 @@ function watchMore(more) {
   loadMore = null;
   const list = $('#listItems'), box = $('#listMore');
   if (!list || !box) return;
-  loadMore = () => {
+  loadMore = (n = pageSize()) => {
     const from = list.children.length;
     if (from >= more.items.length) return false;
-    const batch = more.items.slice(from, from + pageSize());
+    const batch = more.items.slice(from, from + n);
     list.insertAdjacentHTML('beforeend', batch.map(a => itemHtml(a, more.route)).join(''));
     const shown = from + batch.length;
     entry().listShown = shown;
@@ -364,7 +364,9 @@ function watchMore(more) {
   if (!('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver(records => {
     if (!records.some(r => r.isIntersecting)) return;
-    if (list.children.length >= pageSize() * AUTO_LOAD_BATCHES || !loadMore()) { io.disconnect(); return; }
+    // 上限以目前的檢視計算：返回還原的篇數可能是另一種檢視的批次，最後一批只補到上限
+    const room = pageSize() * AUTO_LOAD_BATCHES - list.children.length;
+    if (room <= 0 || !loadMore(Math.min(pageSize(), room))) { io.disconnect(); return; }
     // 接上後按鈕仍在範圍內時不會再觸發，重新觀察以取得新的初始判定
     io.unobserve(box);
     io.observe(box);
@@ -384,7 +386,7 @@ async function viewList(route, meta, all) {
   const list = sortItems(filterItems(all, route), route.sort);
   const cond = listConditions(route);
   const summary = `<p class="summary-line">${esc(t('summary', { cond: cond.length ? cond.join(sep()) + sep() : '', n: fmt(list.length) }))}</p>`;
-  // 先顯示 entry().listShown 篇（預設一批），其餘由「顯示更多」或 watchMore 接在後面；不超過一批時不顯示這一區
+  // entry().listShown 是返回時要還原的已顯示篇數；0 或沒有值表示一批
   const shown = list.slice(0, entry().listShown || pageSize());
   route.more = { items: list, route };
   const status = list.length > pageSize() ? `<div class="list-more" id="listMore">${listMoreHtml(shown.length, list.length)}</div>` : '';
@@ -499,6 +501,12 @@ const atPageBottom = () => innerHeight + scrollY >= document.documentElement.scr
  *       'update' 同一頁更新（保留捲動）｜'init' 第一次載入
  * ===================================================================== */
 let renderToken = 0;
+// #live 念過「載入中」：畫完時要接著念「已載入」
+let loadingAnnounced = false;
+function announceLoading() {
+  $('#live').textContent = t('live.loading');
+  loadingAnnounced = true;
+}
 async function render(mode = 'update') {
   const token = ++renderToken;
   const route = parseRoute();
@@ -506,13 +514,11 @@ async function render(mode = 'update') {
   const view = $('#view');
   renderTabs(route, META);
 
-  let skeletonShown = false;
   const skTimer = setTimeout(() => {
     if (token !== renderToken) return;
-    skeletonShown = true;
     view.innerHTML = skeletonHtml(route);
     view.setAttribute('aria-busy', 'true');
-    $('#live').textContent = t('live.loading');
+    announceLoading();
     afterPaint(mode, route, true);
   }, SKELETON_DELAY);
 
@@ -529,7 +535,8 @@ async function render(mode = 'update') {
     renderTabs(route, meta);
     view.innerHTML = html;
     view.removeAttribute('aria-busy');
-    if (skeletonShown) $('#live').textContent = t('live.loaded');
+    if (loadingAnnounced) $('#live').textContent = t('live.loaded');
+    loadingAnnounced = false;
     moreIO?.disconnect();
     moreIO = null;
     if (route.more) watchMore(route.more);
@@ -540,6 +547,7 @@ async function render(mode = 'update') {
     view.innerHTML = (route.name === 'article' ? backHtml() : '') + errorHtml();
     view.removeAttribute('aria-busy');
     $('#live').textContent = t('live.failed');
+    loadingAnnounced = false;
   }
   document.title = (route.name === 'article' ? routeLabel(route) : t('route.' + route.name)) + t('title.suffix');
   measureSticky();
@@ -636,13 +644,24 @@ window.addEventListener('pagehide', () => { entry().scrollY = window.scrollY; sa
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { entry().scrollY = window.scrollY; saveStore(); } });
 
 // 列表頁：篩選寫進網址，不新增歷史紀錄；其他頁：開一個新的列表頁。
+// focusSel 的元素不在畫面上（例如那張卡片不在第一批）時，焦點改到「選擇標籤」
 function updateList(change, focusSel) {
   const r = currentRoute.name === 'list' ? { ...currentRoute, tags: [...currentRoute.tags] } : parseRoute('#/');
   change(r);
   if (currentRoute.name !== 'list') { location.hash = listHash(r); return; }
   entry().listShown = 0;
   history.replaceState(history.state, '', listHash(r));
-  render('update').then(() => focusSel && $(focusSel)?.focus({ preventScroll: true }));
+  render('update').then(() => ($(focusSel) || $('[data-tagpanel="toggle"]'))?.focus({ preventScroll: true }));
+}
+// 捲到清單開頭：篩選列停在吸頂的位置。還沒捲過這個位置時不動
+function scrollToListTop() {
+  const f = $('#filters');
+  if (!f) return;
+  // 吸頂中的元素量到的是吸頂後的位置，暫時取消吸頂才量得到它在版面上的位置
+  f.style.position = 'static';
+  const y = f.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tabs-h')) || 0);
+  f.style.position = '';
+  if (window.scrollY > y) window.scrollTo(0, y);
 }
 function setTagPanel(open) {
   entry().tagPanel = open;
@@ -666,7 +685,7 @@ document.addEventListener('click', e => {
     listView = b.dataset.view;
     try { localStorage.setItem(VIEW_KEY, listView); } catch (e) {}
     entry().listShown = 0;
-    render('update').then(() => $(`[data-view="${listView}"]`)?.focus({ preventScroll: true }));
+    render('update').then(() => { scrollToListTop(); $(`[data-view="${listView}"]`)?.focus({ preventScroll: true }); });
   } else if (b.dataset.tag) {
     const tag = b.dataset.tag, inPanel = !!b.closest('#tagPanel'), item = b.closest('.card, .row');
     updateList(r => { r.tags = r.tags.includes(tag) ? r.tags.filter(x => x !== tag) : [...r.tags, tag]; },
@@ -685,7 +704,8 @@ document.addEventListener('click', e => {
   } else if (b.hasAttribute('data-back')) {
     history.back();
   } else if (b.hasAttribute('data-retry')) {
-    render('update');
+    announceLoading();
+    render('update').then(() => $('#view h2')?.focus({ preventScroll: true }));
   }
 });
 // 焦點在標籤面板或篩選列時，Esc 才關閉面板；搜尋框的 Esc 只關搜尋下拉
@@ -718,23 +738,30 @@ $('#themeBtn').addEventListener('click', () => {
 });
 
 /* =====================================================================
- * 搜尋：比對標題、repo、摘要、標籤與內文；內文在 search.json，第一次搜尋時才下載
+ * 搜尋：比對標題、repo、摘要、標籤與內文；內文在 search.json，搜尋框第一次取得焦點時才下載
  * ===================================================================== */
 const q = $('#q'), panel = $('#qPanel'), listEl = $('#qList'), foot = $('#qFoot');
 let idxState = 'idle', idxRows = null, results = [], active = -1;
+let bodyFailed = false;  // search.json 讀不到：照常搜尋，只是不比對內文
+let dismissed = false;   // 下拉選單被 Esc 關閉，輸入或重新聚焦前不自動打開
 function loadIndex() {
   if (idxState === 'loading' || idxState === 'ready') return;
   idxState = 'loading';
-  Promise.all([getData('articles'), getData('tags'), getData('search')]).then(([d, tags, s]) => {
+  // 格式不對的 search.json 也算讀不到；移出快取，重試時才會重新下載
+  const body = getData('search').then(s => new Map(s.items.map(x => [x.repo, String(x.text)])))
+    .catch(() => { cache.delete('search'); return null; });
+  Promise.all([getData('articles'), getData('tags'), body]).then(([d, tags, texts]) => {
     setVocab(tags);
-    const body = new Map(s.items.map(x => [x.repo, x.text]));
     idxRows = d.items.map(a => {
-      const raw = body.get(a.repo) || '';
+      const raw = texts?.get(a.repo) || '';
       return { a, raw, title: a.title.toLowerCase(), repo: a.repo.toLowerCase(), sum: a.summary.toLowerCase(), text: raw.toLowerCase() };
     });
+    bodyFailed = !texts;
     idxState = 'ready';
-    if (q.value.trim()) updateSearch();
-  }, () => { idxState = 'error'; if (q.value.trim()) updateSearch(); });
+  }).catch(() => { idxState = 'error'; }).then(() => {
+    // 讀取期間焦點離開或按了 Esc 時，不重新打開下拉選單
+    if (document.activeElement === q && !dismissed && q.value.trim()) updateSearch();
+  });
 }
 // 在原字串上不分大小寫地找 term。toLowerCase 會改變部分字元的長度（例如 İ），小寫字串的位置不能拿來切原字串。
 const findTerm = (text, term) => new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu').exec(text);
@@ -778,9 +805,10 @@ function updateSearch() {
   listEl.innerHTML = results.map(({ r, snip }, i) => `<li class="dd-item" role="option" id="opt${i}" aria-selected="${i === active}" data-repo="${esc(r.a.repo)}">
       <span class="dd-name">${markText(r.a.title, term)}</span>${ratingHtml(r.a.rating)}
       <span class="dd-repo">${markText(r.a.repo, term)}</span>${snip ? `<span class="dd-snip">${snip}</span>` : ''}</li>`).join('');
-  foot.innerHTML = !results.length
+  foot.innerHTML = (!results.length
     ? `<div class="dd-empty">${esc(t('search.none', { q: raw }))}</div>`
-    : `<div class="dd-foot">${t('search.count', { n: fmt(scored.length) })}${scored.length > MAX_RESULTS ? t('search.first', { m: MAX_RESULTS }) : ''}${t('search.hint')}</div>`;
+    : `<div class="dd-foot">${t('search.count', { n: fmt(scored.length) })}${scored.length > MAX_RESULTS ? t('search.first', { m: MAX_RESULTS }) : ''}${t('search.hint')}</div>`)
+    + (bodyFailed ? `<div class="dd-note"><span>${t('search.bodyFailed')}</span><button type="button" class="btn" id="qRetry">${t('error.retry')}</button></div>` : '');
   openPanel(); syncActive();
   $('#live').textContent = results.length ? t('search.live', { n: scored.length }) : t('search.liveNone');
 }
@@ -792,13 +820,13 @@ function syncActive() {
 function closeSearch() { panel.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); active = -1; }
 function openArticle(repo) { closeSearch(); q.value = ''; q.blur(); location.hash = articleHref(repo); }
 
-q.addEventListener('focus', () => { loadIndex(); if (q.value.trim()) updateSearch(); });
-q.addEventListener('input', updateSearch);
+q.addEventListener('focus', () => { dismissed = false; loadIndex(); if (q.value.trim()) updateSearch(); });
+q.addEventListener('input', () => { dismissed = false; updateSearch(); });
 q.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' && results.length) { active = (active + 1) % results.length; syncActive(); e.preventDefault(); }
   else if (e.key === 'ArrowUp' && results.length) { active = (active - 1 + results.length) % results.length; syncActive(); e.preventDefault(); }
   else if (e.key === 'Enter' && active >= 0) { openArticle(results[active].r.a.repo); e.preventDefault(); }
-  else if (e.key === 'Escape') { if (!panel.hidden) closeSearch(); else { q.value = ''; q.blur(); } }
+  else if (e.key === 'Escape') { dismissed = true; if (!panel.hidden) closeSearch(); else { q.value = ''; q.blur(); } }
 });
 panel.addEventListener('mousedown', e => {
   const li = e.target.closest('.dd-item');

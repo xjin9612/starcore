@@ -92,6 +92,11 @@ def open_tag_panel(page: Page) -> None:
     expect(page.locator("#tagPanel")).to_be_visible()
 
 
+def list_view(page: Page) -> None:
+    page.click('[data-view="list"]')
+    expect(page.locator("#view ol.rows > li")).to_have_count(10)
+
+
 def scroll_article(page: Page) -> None:
     page.evaluate("window.scrollTo(0, 600)")
     expect(page.locator(".a-mini")).to_be_visible()
@@ -101,6 +106,7 @@ Setup = Callable[[Page], None] | None
 
 CASES: list[tuple[str, str, Setup]] = [
     ("list", "#/", None),
+    ("list-view", "#/", list_view),
     ("filtered", "#/?tags=ai&rating=rec", open_tag_panel),
     ("search", "#/", open_search),
     ("tags", "#/tags", None),

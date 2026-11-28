@@ -139,13 +139,30 @@ def test_tag_panel_counts_follow_conditions_and_esc_restores_focus(
 # ---------------------------------------------------------------- 3. 空狀態
 
 
+# 記下 #live 每一次改寫的內容
+LIVE_LOG_JS = """() => {
+  window.liveLog = [];
+  const live = document.querySelector('#live');
+  new MutationObserver(() => window.liveLog.push(live.textContent))
+    .observe(live, { childList: true, characterData: true, subtree: true });
+}"""
+
+
 def test_retry_after_load_failure(page: Page, base_url: str, trackers: dict[Page, Tracker]) -> None:
     fail_data(page)
     page.goto(base_url)
     expect(page.locator("[data-retry]")).to_be_visible()
+    page.evaluate(LIVE_LOG_JS)
+    page.click("[data-retry]")
+    expect(page.locator("#view h2")).to_be_focused()
+    expect(page.locator("#view h2")).to_have_text("資料讀取失敗")
+    page.wait_for_function("liveLog.at(-1) === '資料讀取失敗'")
+    assert page.evaluate("liveLog[0]") == "載入中", "再次失敗也要重新念出"
     page.unroute("**/data/**")
     page.click("[data-retry]")
     expect_cards(page, 10)
+    expect(page.locator("#view h2")).to_be_focused()
+    expect(page.locator("#live")).to_have_text("已載入")
     trackers[page].errors.clear()
     trackers[page].failed.clear()
 

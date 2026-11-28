@@ -100,6 +100,8 @@ button { font: inherit; color: inherit; }
 .dd-item .rating { align-self: center; }
 .dd-foot { font-size: 14px; color: var(--muted); padding: 8px 10px 4px; border-top: 1px solid var(--border); margin-top: 4px; }
 .dd-empty { padding: 14px 10px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dd-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 4px; border-top: 1px solid var(--border); margin-top: 4px; font-size: 14px; color: var(--muted); }
+.dd-note .btn { height: 32px; padding: 0 12px; }
 
 /* ===== 主體 ===== */
 .wrap { flex: 1 0 auto; width: 100%; max-width: var(--content-max); margin: 0 auto; padding: 8px var(--page-pad) 40px; }
@@ -198,10 +200,12 @@ body:has(.a-page) .subnav { position: static; }
 .tag[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .c-foot { margin-top: auto; display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); padding-top: 4px; }
 
-/* 列表檢視：一篇一列 */
-.rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+/* 列表檢視：一篇一列。各列以 subgrid 共用 .rows 的欄，推薦程度、標籤、star 數、日期的欄寬依各列最寬的內容 */
+.rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden;
+  display: grid; column-gap: 16px; grid-template-columns: max-content minmax(10em, 16em) minmax(14em, 1fr) minmax(0, max-content) max-content max-content; }
 .rows > li + li { border-top: 1px solid var(--border); }
-.row { position: relative; display: grid; grid-template-columns: 8em minmax(10em, 16em) minmax(0, 1fr) minmax(0, 17em) 5.5em 6.5em; gap: 4px 16px; align-items: center; padding: 10px 16px; }
+.rows > li, .row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.row { position: relative; gap: 4px 16px; align-items: center; padding: 10px 16px; }
 .row:hover { background: var(--accent-soft); }
 .row:has(.name a:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 .row .name { font-size: 16px; line-height: 22px; }
@@ -327,11 +331,11 @@ a.tag { display: inline-block; text-decoration: none; }
 .fam-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .fam-name img { flex: none; border-radius: 6px; }
 .fam-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-/* 目前這站不是連結，用主色框與淺底標出 */
 .fam-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); text-decoration: none; white-space: nowrap; }
 .fam-btn img, .fam-btn .icon { flex: none; border-radius: 4px; }
 .fam-btn b { color: var(--ink); font-weight: 600; }
 a.fam-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+/* 目前這站不是連結，用主色框與淺底標出 */
 .fam-btn.is-current { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 
 /* ===== 響應式 ===== */
@@ -345,13 +349,20 @@ a.fam-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
   .a-mini-back > span, .a-mini-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .a-mini-title { flex: 1 1 auto; font-size: 18px; font-weight: 600; }
 }
+@media (max-width: 1280px) {
+  /* 標籤欄放不下時不顯示，摘要保有 14em */
+  .rows { grid-template-columns: max-content minmax(9em, 14em) minmax(14em, 1fr) max-content max-content; }
+  .row .tags { display: none; }
+}
 @media (max-width: 1100px) {
   .hdr-tools { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
   .search { width: auto; flex: 0 1 300px; min-width: 0; }
   .a-layout { grid-template-columns: minmax(0, var(--read-max)); grid-template-areas: 'head' 'side' 'body'; }
   .a-side { position: static; margin-top: 20px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
-  .row { grid-template-columns: 8em minmax(9em, 14em) minmax(0, 1fr) 5.5em 6.5em; }
-  .row .tags { display: none; }
+  /* 摘要移到標題下方 */
+  .rows { grid-template-columns: max-content minmax(0, 1fr) max-content max-content; }
+  .row { align-items: start; }
+  .row .sum { grid-column: 2 / -1; grid-row: 2; }
 }
 @media (max-width: 720px) {
   /* 頁尾：家族導覽與原始碼連結改成上下排列、靠左，按鈕放不下時換行 */
@@ -381,6 +392,7 @@ a.fam-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
   .f-right { margin-left: 0; flex-wrap: wrap; }
   .tp-cat { grid-template-columns: 1fr; gap: 6px; }
   .grid { grid-template-columns: 1fr; gap: 12px; }
+  .rows, .rows > li { display: block; }
   .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'main rate' 'sum sum'; align-items: start; padding: 12px 14px; }
   .r-main { grid-area: main; }
   .r-rate { grid-area: rate; }
