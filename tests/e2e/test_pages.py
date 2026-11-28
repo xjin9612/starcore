@@ -30,7 +30,7 @@ CJK = re.compile(r"[㐀-鿿＀-￯　-〿]")
 # 英文介面檢查：文章標題、摘要、內文是作者寫的內容，不算介面文字。
 NO_CJK_JS = """() => {
   const c = document.body.cloneNode(true);
-  c.querySelectorAll('.name,.sum,.md,.toc ol,.a-head h2,.a-sum,.dd-name,.dd-snip')
+  c.querySelectorAll('.name,.sum,.md,.toc ol,.a-head h2,.a-mini-title,.a-sum,.dd-name,.dd-snip')
     .forEach(e => e.remove());
   const attrs = [...c.querySelectorAll('[aria-label],[title],[placeholder]')].map(e =>
     ['aria-label', 'title', 'placeholder'].map(a => e.getAttribute(a)).join(' '));
@@ -430,3 +430,64 @@ def test_long_back_label_fits_360px(open_page: OpenPage, server_url: str, site: 
     expect(page.locator(".a-head h2")).to_be_visible()
     sw = page.evaluate("document.documentElement.scrollWidth")
     assert sw <= 360, f"返回按鈕的文字含篩選條件時不超出版面 {site} {sw}"
+
+
+@pytest.mark.parametrize("width", [1440, 2560])
+def test_article_page_is_centered(open_page: OpenPage, server_url: str, width: int) -> None:
+    page = open_page(width, 800)
+    goto(page, f"{server_url}zh/#/a/nginx/nginx")
+    expect(page.locator(".a-head h2")).to_be_visible()
+    box = page.locator(".a-page").bounding_box()
+    view = page.evaluate("document.documentElement.clientWidth")
+    assert box is not None and box["width"] < view - 200, "寬螢幕上文章頁有寬度上限"
+    left, right = box["x"], view - box["x"] - box["width"]
+    assert abs(left - right) <= 1, f"文章頁置中：左 {left}、右 {right}"
+    back = page.locator(".a-page .back").bounding_box()
+    assert back is not None and back["x"] == box["x"], "返回按鈕和內文左緣對齊"
+
+
+def test_mini_bar_appears_after_the_title_scrolls_away(
+    open_page: OpenPage, server_url: str
+) -> None:
+    page = open_page(1440, 700)
+    goto(page, f"{server_url}zh/#/a/nginx/nginx")
+    expect(page.locator(".a-head h2")).to_be_visible()
+    mini = page.locator(".a-mini")
+    expect(mini).to_be_hidden()
+    page.evaluate("window.scrollTo(0, 400)")
+    expect(mini).to_be_visible()
+    expect(mini.locator(".a-mini-title")).to_have_text("NGINX")
+    tabs = page.locator("#subnav").bounding_box()
+    bar = mini.bounding_box()
+    side = page.locator(".a-side").bounding_box()
+    assert tabs and bar and side
+    assert bar["y"] == tabs["y"] + tabs["height"], "固定列貼在分頁列下方"
+    assert bar["height"] <= 60, "固定列只佔一行"
+    assert side["y"] >= bar["y"] + bar["height"], "右欄不被固定列蓋住"
+    page.evaluate("window.scrollTo(0, 0)")
+    expect(mini).to_be_hidden()
+    page.evaluate("window.scrollTo(0, 400)")
+    mini.locator(".a-mini-back").click()
+    expect(page.locator("#view .card")).not_to_have_count(0)
+
+
+def test_mini_bar_is_not_used_on_narrow_screens(open_page: OpenPage, server_url: str) -> None:
+    page = open_page(390, 800)
+    goto(page, f"{server_url}zh/#/a/nginx/nginx")
+    page.evaluate("window.scrollTo(0, 600)")
+    page.wait_for_function("window.scrollY === 600")
+    expect(page.locator(".a-mini")).to_be_hidden()
+
+
+@pytest.mark.parametrize("route", ["#/", "#/tags", "#/a/nginx/nginx"])
+def test_content_width_is_capped_and_centered(
+    open_page: OpenPage, server_url: str, route: str
+) -> None:
+    page = open_page(2560, 900)
+    goto(page, f"{server_url}zh/{route}")
+    loaded(page)
+    view = page.evaluate("document.documentElement.clientWidth")
+    for sel in (".hdr-in", ".wrap", ".foot-in"):
+        box = page.locator(sel).bounding_box()
+        assert box is not None and box["width"] == 1680, f"{sel} 最寬 1680px"
+        assert abs(box["x"] - (view - box["x"] - box["width"])) <= 1, f"{sel} 置中"

@@ -313,14 +313,15 @@ async function viewTags(route, meta, all, tags) {
         <span class="n">${x.count ? esc(t('tags.count', { n: fmt(x.count) })) : t('tags.zero')}</span><p>${esc(en ? x.desc_en : x.desc)}</p></li>`).join('')}</ul></section>`).join('')}</div>`;
 }
 
-function backHtml() {
+// cls：頁面上的返回按鈕用 back；文章頁固定列裡的那一份用 a-mini-back，兩者行為相同
+function backHtml(cls = 'back') {
   const from = history.state?.from;
   if (from) {
     const label = from.label;
     const s = LOCALE === 'en' || /^[A-Za-z0-9#]/.test(label) ? ' ' : '';
-    return `<button type="button" class="btn back" data-back>${ICON.back}${esc(t('article.back', { sep: s, label }))}</button>`;
+    return `<button type="button" class="btn ${cls}" data-back>${ICON.back}<span>${esc(t('article.back', { sep: s, label }))}</span></button>`;
   }
-  return `<a class="btn back" href="#/">${ICON.back}${t('article.toList')}</a>`;
+  return `<a class="btn ${cls}" href="#/">${ICON.back}<span>${t('article.toList')}</span></a>`;
 }
 
 async function viewArticle(route, meta, all) {
@@ -358,7 +359,8 @@ async function viewArticle(route, meta, all) {
     m.archived ? `<span class="flag archived" title="${esc(t('flag.archivedTitle'))}">${t('flag.archived')}</span>` : '',
     a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
   ].join('');
-  return `${backHtml()}
+  return `<div class="a-page">${backHtml()}
+    <div class="a-mini" hidden><div class="a-mini-in">${backHtml('a-mini-back')}<span class="a-mini-title">${esc(a.title)}</span></div></div>
     <div class="a-layout">
         <header class="a-head">
           <h2 tabindex="-1">${esc(a.title)}</h2>
@@ -371,7 +373,7 @@ async function viewArticle(route, meta, all) {
         <aside class="a-side">${repoCard}${toc}</aside>
         <div class="md" lang="zh-Hant">${doc.html}</div>
     </div>
-    ${related.length ? `<section class="related" aria-labelledby="relT"><h3 id="relT">${t('article.related')}</h3><ol class="grid">${related.map(x => cardHtml(x, null)).join('')}</ol></section>` : ''}`;
+    ${related.length ? `<section class="related" aria-labelledby="relT"><h3 id="relT">${t('article.related')}</h3><ol class="grid">${related.map(x => cardHtml(x, null)).join('')}</ol></section>` : ''}</div>`;
 }
 
 /* ===== 目錄：捲動時標出目前所在的段落 ===== */
@@ -381,12 +383,15 @@ function watchToc() {
   const links = [...document.querySelectorAll('[data-toc]')];
   if (!links.length) return;
   const visible = new Map();
+  // 判斷範圍是吸頂列下緣，到其下可見高度的前 40%
+  const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-h')) || 80;
+  const bottom = Math.round((innerHeight - top) * 0.6);
   tocObserver = new IntersectionObserver(es => {
     es.forEach(e => visible.set(e.target.id, e.isIntersecting));
     const ids = links.map(l => l.dataset.toc);
     const cur = ids.find(id => visible.get(id)) || null;
     if (cur) links.forEach(l => l.setAttribute('aria-current', String(l.dataset.toc === cur)));
-  }, { rootMargin: '-80px 0px -60% 0px' });
+  }, { rootMargin: `-${top}px 0px -${bottom}px 0px` });
   links.forEach(l => { const h = document.getElementById(l.dataset.toc); if (h) tocObserver.observe(h); });
 }
 
@@ -463,17 +468,23 @@ function measureSticky() {
   const subH = $('#subnav').offsetHeight;
   const filters = $('#filters');
   const desktop = matchMedia('(min-width: 721px)').matches;
-  document.documentElement.style.setProperty('--tabs-h', subH + 'px');
-  document.documentElement.style.setProperty('--sticky-h', (subH + (filters && desktop ? filters.offsetHeight : 0) + 8) + 'px');
+  const root = document.documentElement;
+  // 文章頁的固定列是 fixed，不佔版面；捲動定位仍要讓出它的高度
+  const miniH = $('.a-mini') && desktop ? parseFloat(getComputedStyle(root).getPropertyValue('--mini-h')) : 0;
+  root.style.setProperty('--tabs-h', subH + 'px');
+  root.style.setProperty('--sticky-h', (subH + (filters && desktop ? filters.offsetHeight : 0) + miniH + 8) + 'px');
   updateStuck();
 }
 function updateStuck() {
+  // 文章頁：標題捲到分頁列底下之後才顯示固定列
+  const mini = $('.a-mini');
+  if (mini) mini.hidden = !(matchMedia('(min-width: 721px)').matches && $('.a-head h2').getBoundingClientRect().bottom <= $('#subnav').offsetHeight);
   const f = $('#filters');
   if (!f) return;
   const top = parseFloat(getComputedStyle(f).top) || 0;
   f.classList.toggle('is-stuck', getComputedStyle(f).position === 'sticky' && f.getBoundingClientRect().top <= top + 0.5 && window.scrollY > 0);
 }
-window.addEventListener('resize', measureSticky);
+window.addEventListener('resize', () => { measureSticky(); watchToc(); });
 
 /* =====================================================================
  * 導覽事件

@@ -16,7 +16,7 @@
   --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --radius-md: 10px; --radius-sm: 6px; --radius-pill: 999px;
-  --content-max: 2560px; --page-pad: clamp(16px, 2.5vw, 48px); --read-max: 76ch;
+  --content-max: 1680px; --page-pad: clamp(16px, 2.5vw, 48px); --read-max: 76ch; --mini-h: 56px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -229,6 +229,10 @@ button { font: inherit; color: inherit; }
 .tag-card.zero a { color: var(--muted); }
 
 /* ===== 文章頁 ===== */
+/* 內文寬度有上限，整頁置中，寬螢幕的空白平均分在兩側；寬度 = 內文 + 欄距 + 右欄，與 .a-layout 一致 */
+.a-page, .sk-article, .a-mini-in { max-width: calc(var(--read-max) + 32px + 300px); margin-inline: auto; }
+/* 文章頁的固定列：標題捲出畫面後才出現，一行高，放返回按鈕與標題 */
+.a-mini { display: none; }
 /* 返回文字含篩選條件時會很長：允許換行，不超出版面 */
 .back { margin: 20px 0 12px; max-width: 100%; height: auto; min-height: 40px; padding-block: 8px; white-space: normal; text-align: left; }
 .a-layout { display: grid; grid-template-columns: minmax(0, var(--read-max)) minmax(240px, 300px); grid-template-areas: 'head side' 'body side'; column-gap: 32px; align-items: start; justify-content: start; }
@@ -244,7 +248,7 @@ button { font: inherit; color: inherit; }
 .info dt { color: var(--muted); }
 .info dd { margin: 0; overflow-wrap: anywhere; }
 .info a { font-weight: 600; text-underline-offset: 3px; }
-.a-side { position: sticky; top: calc(var(--tabs-h, 49px) + 16px); display: grid; gap: 16px; align-self: start; }
+.a-side { position: sticky; top: calc(var(--tabs-h, 49px) + var(--mini-h) + 16px); display: grid; gap: 16px; align-self: start; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; }
 .panel h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
 .repo-card dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; font-size: 14px; }
@@ -260,7 +264,7 @@ button { font: inherit; color: inherit; }
 
 /* 文章內文：Markdown 轉出來的 HTML */
 .md { margin-top: 24px; overflow-wrap: anywhere; }
-.md h3 { font-size: 22px; line-height: 30px; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); scroll-margin-top: calc(var(--tabs-h, 49px) + 12px); }
+.md h3 { font-size: 22px; line-height: 30px; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); scroll-margin-top: 4px; }
 .md h4 { font-size: 18px; line-height: 26px; margin: 24px 0 8px; }
 .md h5 { font-size: 16px; margin: 20px 0 6px; }
 .md p, .md ul, .md ol { margin: 0 0 12px; line-height: 1.7; }
@@ -306,6 +310,12 @@ a.tag { display: inline-block; text-decoration: none; }
 @media (min-width: 721px) {
   .filters { position: sticky; top: var(--tabs-h, 49px); z-index: 14; }
   .filters.is-stuck { border-bottom-color: var(--border); }
+  .a-mini { position: fixed; top: var(--tabs-h, 49px); left: 0; right: 0; z-index: 13; padding-inline: var(--page-pad); background: var(--bg); border-bottom: 1px solid var(--border); }
+  .a-mini:not([hidden]) { display: block; }
+  .a-mini-in { height: var(--mini-h); display: flex; align-items: center; gap: 16px; }
+  .a-mini-back { flex: 0 1 auto; max-width: 45%; height: 36px; }
+  .a-mini-back > span, .a-mini-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .a-mini-title { flex: 1 1 auto; font-size: 18px; font-weight: 600; }
 }
 @media (max-width: 1100px) {
   .hdr-tools { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
