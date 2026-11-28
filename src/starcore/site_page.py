@@ -30,7 +30,11 @@ DESCRIPTIONS = {
 }
 
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-_REMOTE = re.compile(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
+# 主機必須正好是 github.com：https://github.com/o/n、git@github.com:o/n.git、ssh://git@github.com/o/n。
+_REMOTE = re.compile(
+    r"(?:[a-z][a-z0-9+.-]*://)?(?:[^@/]+@)?github\.com[:/]"
+    r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?"
+)
 
 
 def detect_repo(environ: Mapping[str, str], cwd: Path) -> str | None:
@@ -52,7 +56,7 @@ def detect_repo(environ: Mapping[str, str], cwd: Path) -> str | None:
         ).stdout.strip()
     except OSError, subprocess.SubprocessError:
         return None
-    match = _REMOTE.search(remote)
+    match = _REMOTE.fullmatch(remote)
     return match.group(1) if match else None
 
 

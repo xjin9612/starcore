@@ -20,6 +20,8 @@ from starcore.vocab import Vocab, VocabError, load_vocab
 ROOT = Path(__file__).resolve().parent.parent
 TAGS = ROOT / "tags.toml"
 SKILL = ROOT / "skills" / "starcore-article" / "SKILL.md"
+# 專案狀態分類的 key；它的標籤只在項目還不穩定時才加。
+STATUS = "status"
 
 
 def cell(text: str) -> str:
@@ -32,17 +34,17 @@ def blocks(vocab: Vocab) -> dict[str, str]:
     r += [f"| {cell(x.label)} | {cell(x.desc)} |" for x in vocab.ratings]
     labels = "、".join(x.label for x in vocab.sources)
     s = ["## 來源", "", f"欄位 `source` 擇一：{labels}。"]
-    t = [
-        "## Tag 總綱",
-        "",
-        "### 規則（必須遵守）",
-        "",
-        f"1. 每篇至少包含一個「{'」或「'.join(vocab.required_labels)}」標籤。",
-        f"2. 每篇 {TAGS_MIN} 到 {TAGS_MAX} 個標籤。",
-        "3. 組合：技術類別 + 項目類型 + 其他（選填）。",
-        "4. 還不穩定時才加「專案狀態」標籤；穩定可用的項目不加。",
-        "5. 「熱門」與「已封存」由網站自動判斷，不要寫進 tags。",
+    rules = [
+        f"每篇至少包含一個「{'」或「'.join(vocab.required_labels)}」標籤。",
+        f"每篇 {TAGS_MIN} 到 {TAGS_MAX} 個標籤。",
+        "組合：技術類別 + 項目類型 + 其他（選填）。",
     ]
+    status = next((c for c in vocab.categories if c.key == STATUS), None)
+    if status is not None:
+        rules.append(f"還不穩定時才加「{status.label}」標籤；穩定可用的項目不加。")
+    rules.append("「今日上榜」與「已封存」由網站自動判斷，不要寫進 tags。")
+    t = ["## Tag 總綱", "", "### 規則（必須遵守）", ""]
+    t += [f"{i}. {rule}" for i, rule in enumerate(rules, start=1)]
     for c in vocab.categories:
         title = f"### {c.label}" + ("（至少選一個）" if c.required else "")
         t += ["", title, "", "| 標籤 | 說明 |", "|---|---|"]
@@ -69,7 +71,11 @@ def main(argv: Sequence[str]) -> int:
     except VocabError as e:
         print(e, file=sys.stderr)
         return 2
-    old = SKILL.read_text(encoding="utf-8")
+    try:
+        old = SKILL.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"無法讀取 {SKILL}：{e}", file=sys.stderr)
+        return 2
     new = render(old, vocab)
     if args.check:
         if new != old:
@@ -79,7 +85,11 @@ def main(argv: Sequence[str]) -> int:
             )
             return 1
         return 0
-    SKILL.write_text(new, encoding="utf-8")
+    try:
+        SKILL.write_text(new, encoding="utf-8")
+    except OSError as e:
+        print(f"無法寫入 {SKILL}：{e}", file=sys.stderr)
+        return 2
     print("已更新" if new != old else "已是最新", SKILL.relative_to(ROOT))
     return 0
 

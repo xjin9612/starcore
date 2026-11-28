@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from starcore.render import images
-from starcore.vocab import Vocab
+from starcore.vocab import Rating, Source, Vocab
 
 REQUIRED = ("title", "summary", "discovered", "repo", "tags", "rating", "source")
 OPTIONAL = ("homepage", "source_url")
@@ -85,62 +85,65 @@ def parse_front_matter(text: str) -> tuple[dict[str, FieldValue], str]:
     return fields, "\n".join(lines[end + 1 :])
 
 
+def _quoted(value: str) -> bool:
+    return len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'"
+
+
 def validate(fields: dict[str, FieldValue], path_repo: str, vocab: Vocab, body: str) -> Article:
-    """path_repo 是由檔案路徑得到的 owner/name。所有錯誤合併成一個 ArticleError。"""
+    """path_repo 是由檔案路徑得到的 owner/name。所有錯誤合併成一個 ArticleError。
+
+    欄位缺少、寫成清單或加了引號時，只略過依賴該欄位的檢查，其他檢查照常進行。
+    """
     errors = [f"不認得的欄位 {k}" for k in fields if k not in REQUIRED + OPTIONAL]
     errors += [f"缺少欄位 {k}" for k in REQUIRED if not fields.get(k)]
-    if errors:
-        raise ArticleError("；".join(errors))
     scalar: dict[str, str] = {}
     for key, value in fields.items():
-        if key == "tags":
+        if key == "tags" or key not in REQUIRED + OPTIONAL:
             continue
         if isinstance(value, list):
             errors.append(f"{key} 不能是清單")
-        else:
+        elif _quoted(value):
+            errors.append(f"{key} 的值不要加引號")
+        elif value or key in OPTIONAL:
             scalar[key] = value
-    if errors:
-        raise ArticleError("；".join(errors))
 
-    if scalar["repo"] != path_repo:
+    if "repo" in scalar and scalar["repo"] != path_repo:
         errors.append(f"repo 是 {scalar['repo']}，但檔案路徑是 {path_repo}")
-    discovered = scalar["discovered"]
-    try:
-        if not _DATE.fullmatch(discovered):
-            raise ValueError
-        date.fromisoformat(discovered)
-    except ValueError:
-        errors.append(f"discovered 不是 YYYY-MM-DD：{discovered}")
-    if len(scalar["title"]) > TITLE_MAX:
+    discovered = scalar.get("discovered")
+    if discovered is not None:
+        try:
+            if not _DATE.fullmatch(discovered):
+                raise ValueError
+            date.fromisoformat(discovered)
+        except ValueError:
+            errors.append(f"discovered 不是 YYYY-MM-DD：{discovered}")
+    if len(scalar.get("title", "")) > TITLE_MAX:
         errors.append(f"title 超過 {TITLE_MAX} 字")
-    if len(scalar["summary"]) > SUMMARY_MAX:
+    if len(scalar.get("summary", "")) > SUMMARY_MAX:
         errors.append(f"summary 超過 {SUMMARY_MAX} 字")
     errors += [f"內文不支援圖片：{src}" for src in images(body)]
 
-    raw_tags = fields["tags"]
+    raw_tags = fields.get("tags") or []
     tags = raw_tags if isinstance(raw_tags, list) else [raw_tags]
-    unknown = [t for t in tags if vocab.category_of(t) is None]
-    if unknown:
-        errors.append(
-            f"tags.toml 沒有這些標籤：{', '.join(unknown)}（要用新標籤，先加進 tags.toml）"
-        )
-    if not TAGS_MIN <= len(tags) <= TAGS_MAX:
-        errors.append(f"標籤要 {TAGS_MIN} 到 {TAGS_MAX} 個，目前 {len(tags)} 個")
-    if len(set(tags)) != len(tags):
-        errors.append("標籤重複")
-    if not any((c := vocab.category_of(t)) is not None and c.required for t in tags):
-        errors.append("缺少「" + "」或「".join(vocab.required_labels) + "」標籤")
+    if any(_quoted(t) for t in tags):
+        errors.append("tags 的值不要加引號")
+    elif tags:
+        errors += _tag_errors(tags, vocab)
 
-    rating = vocab.rating_by_label(scalar["rating"])
-    if rating is None:
-        errors.append(f"rating 只能是 {'、'.join(r.label for r in vocab.ratings)}")
-    source = vocab.source_by_label(scalar["source"])
-    if source is None:
-        errors.append(f"source 只能是 {'、'.join(s.label for s in vocab.sources)}")
+    rating: Rating | None = None
+    source: Source | None = None
+    if "rating" in scalar:
+        rating = vocab.rating_by_label(scalar["rating"])
+        if rating is None:
+            errors.append(f"rating 只能是 {'、'.join(r.label for r in vocab.ratings)}")
+    if "source" in scalar:
+        source = vocab.source_by_label(scalar["source"])
+        if source is None:
+            errors.append(f"source 只能是 {'、'.join(s.label for s in vocab.sources)}")
     for key in OPTIONAL:
         if key in scalar and not scalar[key].startswith("https://"):
             errors.append(f"{key} 必須是 https:// 開頭")
-    if errors or rating is None or source is None:
+    if errors or rating is None or source is None or discovered is None:
         raise ArticleError("；".join(errors))
     return Article(
         repo=scalar["repo"],
@@ -154,6 +157,22 @@ def validate(fields: dict[str, FieldValue], path_repo: str, vocab: Vocab, body: 
         source_url=scalar.get("source_url"),
         body=body,
     )
+
+
+def _tag_errors(tags: list[str], vocab: Vocab) -> list[str]:
+    errors: list[str] = []
+    unknown = [t for t in tags if vocab.category_of(t) is None]
+    if unknown:
+        errors.append(
+            f"tags.toml 沒有這些標籤：{', '.join(unknown)}（要用新標籤，先加進 tags.toml）"
+        )
+    if not TAGS_MIN <= len(tags) <= TAGS_MAX:
+        errors.append(f"標籤要 {TAGS_MIN} 到 {TAGS_MAX} 個，目前 {len(tags)} 個")
+    if len(set(tags)) != len(tags):
+        errors.append("標籤重複")
+    if not any((c := vocab.category_of(t)) is not None and c.required for t in tags):
+        errors.append("缺少「" + "」或「".join(vocab.required_labels) + "」標籤")
+    return errors
 
 
 def load_articles(root: Path, vocab: Vocab) -> tuple[list[Article], list[str]]:

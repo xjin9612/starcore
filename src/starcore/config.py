@@ -12,8 +12,17 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 LOCALES = ("zh-TW", "en")
 
-# 網址會原樣寫進 HTML 屬性與 Telegram 訊息。
+# 網址會寫進 HTML 屬性與 Telegram 訊息，這些字元一律拒絕。
 _UNSAFE = re.compile(r"[\s<>\"'`\\]")
+
+
+def _https_host(url: str) -> str | None:
+    """https:// 網址的主機名稱；其他 scheme 或無法解析（例如不合法的 IPv6）時回傳 None。"""
+    try:
+        parts = urlsplit(url)
+        return parts.hostname if parts.scheme == "https" else None
+    except ValueError:
+        return None
 
 
 class ConfigError(ValueError):
@@ -56,14 +65,7 @@ class _Section:
         value = self.get_str(key, allow_empty=True).strip()
         if not value:
             return ""
-        parts = urlsplit(value)
-        if (
-            parts.scheme != "https"
-            or not parts.hostname
-            or "?" in value
-            or "#" in value
-            or _UNSAFE.search(value)
-        ):
+        if not _https_host(value) or "?" in value or "#" in value or _UNSAFE.search(value):
             raise ConfigError(
                 f"{self._name}.{key}: 必須是空字串或 https:// 網址，"
                 "不可含空白、引號、<、>、\\、?、#"

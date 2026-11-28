@@ -10,13 +10,17 @@ from urllib.parse import urlsplit
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-# articles.json 的 text 欄位上限（字元），給前端搜尋用。
+# search.json 的 text 欄位上限（字元）。
 TEXT_MAX = 4000
 
 # web/index.html 與 app.js 裡全小寫的 id。段落 id 一律小寫，不能與它們相同；測試檢查清單完整。
 RESERVED_IDS = frozenset({"filters", "live", "main", "q", "subnav", "tabs", "view"})
 
 _TABLE_OPEN = '<table class="md-table">'
+# 區塊標籤換成空白，行內標籤直接去掉：「支援**多語言**介面」要能用「多語言介面」搜到。
+_BLOCK_TAG = re.compile(
+    r"</?(?:p|li|h[1-6]|td|th|pre|br|hr|tr|blockquote|table|ul|ol|div)\b[^>]*>", re.I
+)
 
 
 @dataclass(frozen=True)
@@ -112,5 +116,6 @@ def render_body(md_text: str) -> tuple[str, list[TocEntry]]:
 
 def plain_text(body_html: str) -> str:
     """HTML 轉成單行純文字，截斷到 TEXT_MAX 字元。"""
-    text = html.unescape(re.sub(r"<[^>]+>", " ", body_html))
+    text = re.sub(r"<[^>]+>", "", _BLOCK_TAG.sub(" ", body_html))
+    text = html.unescape(text)
     return re.sub(r"\s+", " ", text).strip()[:TEXT_MAX]

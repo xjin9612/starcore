@@ -8,10 +8,11 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
-from starcore.vocab import Rating, load_vocab
+from starcore.vocab import Rating, Source, load_vocab
 from tests.scripts import load_script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,10 +41,30 @@ def test_render_replaces_only_marked_blocks(sync: ModuleType) -> None:
 
 def test_render_follows_the_vocabulary(sync: ModuleType) -> None:
     vocab = load_vocab(ROOT / "tags.toml")
-    extra = Rating("new", "新級", "New", "a|b", "a|b")
-    vocab = dataclasses.replace(vocab, ratings=(*vocab.ratings, extra))
+    rating = Rating("new", "新級", "New", "a|b", "a|b")
+    source = Source("blog", "部落格", "Blog")
+    status = next(c for c in vocab.categories if c.key == "status")
+    categories = tuple(
+        dataclasses.replace(c, label="穩定度") if c is status else c for c in vocab.categories
+    )
+    vocab = dataclasses.replace(
+        vocab,
+        ratings=(*vocab.ratings, rating),
+        sources=(*vocab.sources, source),
+        categories=categories,
+    )
     new = sync.render(BLOCKS, vocab)
-    assert "| 新級 | a\\|b |" in new and "四選一" not in new
+    assert "| 新級 | a\\|b |" in new
+    assert "欄位 `source` 擇一：社群、starstrata、其他、部落格。" in new
+    assert "4. 還不穩定時才加「穩定度」標籤" in new and "專案狀態" not in new
+    assert "5. 「今日上榜」與「已封存」由網站自動判斷" in new
+
+
+def test_status_rule_is_omitted_without_status_category(sync: ModuleType) -> None:
+    vocab = load_vocab(ROOT / "tags.toml")
+    categories = tuple(c for c in vocab.categories if c.key != "status")
+    new = sync.render(BLOCKS, dataclasses.replace(vocab, categories=categories))
+    assert "還不穩定時才加" not in new and "4. 「今日上榜」與「已封存」" in new
 
 
 @pytest.fixture
@@ -74,6 +95,27 @@ def test_invalid_tags_toml_exits_2(
     (workspace / "tags.toml").write_text("ratings = []\n", encoding="utf-8")
     assert sync.main(["--check"]) == 2
     assert "ratings 必須是非空的表格陣列" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("mode", ["read", "write"])
+def test_unreadable_or_unwritable_skill_exits_2(
+    sync: ModuleType,
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    mode: str,
+) -> None:
+    original = getattr(Path, f"{mode}_text")
+
+    def broken(self: Path, *args: Any, **kwargs: Any) -> Any:
+        if self.name == "SKILL.md":
+            raise PermissionError("denied")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, f"{mode}_text", broken)
+    assert sync.main([]) == 2
+    action = "讀取" if mode == "read" else "寫入"
+    assert f"無法{action} {workspace / 'SKILL.md'}：denied" in capsys.readouterr().err
 
 
 def test_unknown_option_is_rejected(sync: ModuleType, workspace: Path) -> None:

@@ -63,21 +63,40 @@ def build_site(
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         tmp = Path(tempfile.mkdtemp(prefix=f".{out.name}-", dir=out.parent))
-        tmp.chmod(0o755)
         shutil.copytree(web, tmp, dirs_exist_ok=True, ignore=_skip_index(web))
+        # mkdtemp 建立 0700 的目錄，copytree 會套用 web/ 的權限；網站根目錄一律 0755。
+        tmp.chmod(0o755)
         for path in assets:
             shutil.copyfile(path, tmp / path.name)
         filled = fill_index(index.read_text(encoding="utf-8"), cfg, repo)
         (tmp / "index.html").write_text(filled, encoding="utf-8")
         write_data(tmp / "data", data)
         (tmp / MARKER).touch()
-        if out.exists():
-            shutil.rmtree(out)
-        tmp.rename(out)
+        _replace(out, tmp)
+        tmp = None
     except (OSError, UnicodeDecodeError) as e:
+        raise SiteError(f"無法產生網站：{e}") from None
+    finally:
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
-        raise SiteError(f"無法產生網站：{e}") from None
+
+
+def _replace(out: Path, new: Path) -> None:
+    """把 new 改名成 out。失敗時 out 維持原樣。
+
+    舊的 out 先改名成 new 旁的備份目錄，換好後才刪除；刪不掉時留下 .<out 名稱>-*-old。
+    """
+    if not out.exists():
+        new.rename(out)
+        return
+    backup = new.with_name(new.name + "-old")
+    out.rename(backup)
+    try:
+        new.rename(out)
+    except BaseException:
+        backup.rename(out)
+        raise
+    shutil.rmtree(backup, ignore_errors=True)
 
 
 def _skip_index(web: Path) -> Callable[[str, list[str]], list[str]]:

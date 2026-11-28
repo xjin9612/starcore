@@ -71,3 +71,25 @@ def test_detect_repo_from_environment_or_remote(
         check=True,
     )
     assert detect_repo({}, tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    ("remote", "repo"),
+    [
+        ("git@github.com:o/n.git", "o/n"),
+        ("https://github.com/o/n", "o/n"),
+        ("https://github.com/o/n.git/", "o/n"),
+        ("ssh://git@github.com/o/n.git", "o/n"),
+        ("https://notgithub.com/a/b", None),
+        ("https://gitlab.com/x/github.com/a/b", None),
+        ("git@gitlab.com:x/github.com/a/b", None),
+    ],
+)
+def test_detect_repo_requires_github_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, remote: str, repo: str | None
+) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "remote", "add", "origin", remote], check=True)
+    assert detect_repo({}, tmp_path) == repo

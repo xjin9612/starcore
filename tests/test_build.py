@@ -130,6 +130,11 @@ def test_missing_repo_meta_is_marked(tmp_path: Path, vocab: Vocab) -> None:
         (("title: Demo", "title: Demo\nhomepage:"), "homepage 必須是"),
         (("title: Demo", "title: Demo\nauthor: me"), "不認得的欄位 author"),
         (("title: Demo\n", ""), "缺少欄位 title"),
+        (("title: Demo", "title:"), "缺少欄位 title"),
+        (("title: Demo", 'title: "Demo: tool"'), "title 的值不要加引號"),
+        (("title: Demo", "title: 'Demo: tool'"), "title 的值不要加引號"),
+        (("rating: 推薦", 'rating: "推薦"'), "rating 的值不要加引號"),
+        (("[python, cli-tools, beta]", '["python", cli-tools, beta]'), "tags 的值不要加引號"),
         (("title: Demo", "title: [Demo]"), "title 不能是清單"),
         (("title: Demo", "title: Demo\ntitle: Again"), "欄位 title 重複"),
         (("title: Demo", "Title: Demo"), "第 2 行格式不對"),
@@ -173,6 +178,19 @@ def test_every_error_of_every_article_is_listed(tmp_path: Path, vocab: Vocab) ->
     assert len(errors) == 2
     assert "rating 只能是" in errors[0] and "source 只能是" in errors[0]
     assert "p/demo.md" in errors[1] and "檔案路徑是 p/demo" in errors[1]
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["title: Demo\nauthor: me", "title: [Demo]", "title:", "", 'title: "Demo"'],
+    ids=["unknown", "list", "empty", "missing", "quoted"],
+)
+def test_field_errors_do_not_hide_other_errors(tmp_path: Path, vocab: Vocab, field: str) -> None:
+    bad = GOOD.replace("title: Demo", field).replace("rating: 推薦", "rating: 好")
+    bad = bad.replace("discovered: 2026-11-25", "discovered: 2026/11/25")
+    errors = build(tmp_path, vocab, {"o/demo.md": bad})
+    assert len(errors) == 1
+    assert "rating 只能是" in errors[0] and "discovered 不是 YYYY-MM-DD" in errors[0], errors
 
 
 def test_duplicate_repo_ignoring_case_fails(tmp_path: Path, vocab: Vocab) -> None:
@@ -292,6 +310,12 @@ def test_tables_are_wrapped() -> None:
     assert html.count("</table></div>") == 1 and "&lt;table&gt;" in html
 
 
+def test_plain_text_keeps_inline_markup_words_together() -> None:
+    html, _ = render_body("支援**多語言**介面與 `code`。\n\n- a\n- b\n")
+    assert plain_text(html) == "支援多語言介面與 code。 a b"
+    assert plain_text("<ul><li>a</li><li>b</li></ul><p>c<br />d</p><h3>e</h3>") == "a b c d e"
+
+
 def test_plain_text_unescapes_and_truncates() -> None:
     assert plain_text("<p>a &amp; &lt;b&gt;</p>\n<p>c</p>") == "a & <b> c"
     assert len(plain_text("<p>" + "x" * (TEXT_MAX + 10) + "</p>")) == TEXT_MAX
@@ -316,7 +340,7 @@ def test_articles_are_sorted_newest_first_then_by_repo(tmp_path: Path, vocab: Vo
 
 def test_site_data_files(tmp_path: Path, vocab: Vocab) -> None:
     older = GOOD.replace("o/demo", "o/older").replace("2026-11-25", "2026-11-01")
-    older = older.replace("rating: 推薦", "rating: 必備")
+    older = older.replace("rating: 推薦", "rating: 必備").replace("beta]", "ai]")
     meta = {
         "o/demo": {"stars": 1, "archived": False, "fetched_at": "2026-11-25T00:10:00+00:00"},
         "o/older": {"stars": 2, "archived": True, "fetched_at": "2026-11-24T00:10:00+00:00"},
@@ -362,7 +386,8 @@ def test_site_data_files(tmp_path: Path, vocab: Vocab) -> None:
     assert set(tags["sources"][0]) == {"key", "label", "label_en"}
     lang = tags["categories"][0]
     assert lang["key"] == "lang" and lang["required"] is True
-    assert {t["tag"]: t["count"] for t in lang["tags"]}["python"] == 2
+    counts = {t["tag"]: t["count"] for c in tags["categories"] for t in c["tags"]}
+    assert (counts["python"], counts["beta"], counts["ai"], counts["javascript"]) == (2, 1, 1, 0)
     assert set(lang["tags"][0]) == {"tag", "desc", "desc_en", "count"}
 
 

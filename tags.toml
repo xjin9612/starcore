@@ -3,7 +3,7 @@
 # - skill（skills/starcore-article/SKILL.md）裡的「推薦程度」「來源」「Tag 總綱」由 tools/sync_skill.py 從這裡產生，不要手改；
 #   CI 檢查兩者一致。
 # 標籤規則：每篇 3 到 5 個，其中至少一個來自 required = true 的分類（程式語言 & 框架）。
-# 「熱門」與「已封存」由網站自動判斷，不列在這裡。
+# 「今日上榜」與「已封存」由網站自動判斷，不列在這裡。
 # key 與 tag 只能用小寫英數與 -。未知的鍵、重複的 key 或 label 會讓建置失敗。
 
 # 推薦程度，由高到低。key 是網址與 JSON 用的代碼，label 是文章裡寫的值。
