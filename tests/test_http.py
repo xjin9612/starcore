@@ -1,5 +1,3 @@
-"""http.py 的測試。"""
-
 from __future__ import annotations
 
 import http.client
@@ -41,6 +39,13 @@ class Fake:
 def test_retries_connection_errors_and_5xx() -> None:
     sleeps: list[float] = []
     fake = Fake(TransportError("timeout"), Response(502, b""), Response(200, b"{}"))
+    assert send(fake, Request("GET", "https://x"), sleep=sleeps.append).status == 200
+    assert sleeps == [1, 2] and len(fake.requests) == 3
+
+
+def test_retries_two_connection_errors() -> None:
+    sleeps: list[float] = []
+    fake = Fake(TransportError("timeout"), TransportError("timeout"), Response(200, b"{}"))
     assert send(fake, Request("GET", "https://x"), sleep=sleeps.append).status == 200
     assert sleeps == [1, 2] and len(fake.requests) == 3
 

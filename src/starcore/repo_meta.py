@@ -16,7 +16,6 @@ from zoneinfo import ZoneInfo
 from starcore.http import Transport, TransportError, post_json, send, urllib_transport
 
 GRAPHQL_URL = "https://api.github.com/graphql"
-# 每個 GraphQL 請求查詢的 repo 數。
 BATCH_SIZE = 50
 # GitHub 對查不到、轉私人或沒有權限的 repo 回報的錯誤類型。
 NOT_FOUND = "NOT_FOUND"
@@ -235,8 +234,15 @@ def merge(
 
 
 def save(path: Path, data: Mapping[str, Meta]) -> None:
-    """鍵依字母排序、每行一個欄位，讓每日的 git diff 只顯示變動的數字。"""
+    """鍵依字母排序、每行一個欄位，讓每日的 git diff 只顯示變動的數字。
+
+    寫入失敗時丟出 OSError，path 維持原樣。
+    """
     text = json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text + "\n", encoding="utf-8")
-    tmp.replace(path)
+    try:
+        tmp.write_text(text + "\n", encoding="utf-8")
+        tmp.replace(path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise

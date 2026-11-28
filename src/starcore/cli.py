@@ -22,9 +22,10 @@ from starcore.vocab import Vocab, VocabError, load_vocab
 
 log = logging.getLogger("starcore")
 
-# 部分工作失敗；已取得的結果照常寫入。
+# 部分工作失敗；其餘結果照常寫入或發送。
 EXIT_PARTIAL = 1
-# 輸入有錯誤（設定、tags.toml、repo_meta.json、文章、環境變數、輸出目錄、git），沒有產生任何輸出。
+# 輸入有錯誤（設定、tags.toml、repo_meta.json、文章、環境變數、輸出目錄、git）或寫檔失敗，
+# 沒有產生任何輸出。
 EXIT_USAGE = 2
 
 
@@ -101,7 +102,10 @@ def cmd_meta(args: argparse.Namespace, cfg: Config) -> int:
     for repo, meta in sorted(result.entries.items()):
         if meta.get("missing"):
             log.warning("%s：GitHub 查不到這個 repo（刪除、轉私人或沒有權限）", repo)
-    repo_meta.save(args.repo_meta, repo_meta.merge(previous, result, repos))
+    try:
+        repo_meta.save(args.repo_meta, repo_meta.merge(previous, result, repos))
+    except OSError as e:
+        raise UsageError(f"無法寫入 {args.repo_meta}：{e}") from None
     log.info(
         "repo 資訊：查詢 %d 個，成功 %d 個，失敗 %d 個",
         len(targets),

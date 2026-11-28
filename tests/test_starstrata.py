@@ -116,6 +116,9 @@ def test_local_files_take_precedence(tmp_path: Path) -> None:
         BASE, index_file=tmp_path / "i.json", trending_file=tmp_path / "t.json", transport=site
     )
     assert result.tracked and result.trending == frozenset() and site.urls == []
+    local = load("", index_file=tmp_path / "i.json", transport=site)
+    assert local == Starstrata(frozenset({"obra/superpowers", "nginx/nginx"}), frozenset())
+    assert site.urls == []
     missing = load("", index_file=tmp_path / "none.json", transport=site)
     assert missing == Starstrata(frozenset(), frozenset())
 

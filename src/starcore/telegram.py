@@ -19,6 +19,10 @@ MAX_RETRY_AFTER_SECONDS = 60
 # 每則訊息最多嘗試次數。連線錯誤與 5xx 的重試間隔依序為 1、2 秒。
 MAX_ATTEMPTS = 3
 
+# 同一個 sender 兩則訊息之間的秒數。Telegram 對同一群組約每分鐘 20 則：
+# https://core.telegram.org/bots/faq#my-bot-is-hitting-limits-how-do-i-avoid-this
+MESSAGE_INTERVAL_SECONDS = 3
+
 _THREAD_ID = re.compile(r"[0-9]+")
 
 
@@ -59,7 +63,10 @@ def split_message(text: str, limit: int = MAX_MESSAGE_LENGTH) -> list[str]:
 
 
 class TelegramSender:
-    """bot token 只出現在請求網址，不會寫進例外訊息。"""
+    """bot token 只出現在請求網址，不會寫進例外訊息。
+
+    每則訊息與每個分段之前等待 MESSAGE_INTERVAL_SECONDS，第一則除外；失敗的訊息也算一則。
+    """
 
     def __init__(
         self,
@@ -76,6 +83,7 @@ class TelegramSender:
         self._thread_id = thread_id
         self._transport = transport or urllib_transport
         self._sleep = sleep
+        self._started = False
 
     def send(self, html_text: str) -> None:
         """以 HTML parse mode 發送，超過長度上限時分段。
@@ -86,6 +94,9 @@ class TelegramSender:
             self._send_one(chunk)
 
     def _send_one(self, text: str) -> None:
+        if self._started:
+            self._sleep(MESSAGE_INTERVAL_SECONDS)
+        self._started = True
         payload: dict[str, object] = {
             "chat_id": self._chat_id,
             "text": text,

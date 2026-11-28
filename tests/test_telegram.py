@@ -10,6 +10,7 @@ import pytest
 from starcore.http import Request, Response, TransportError
 from starcore.telegram import (
     MAX_RETRY_AFTER_SECONDS,
+    MESSAGE_INTERVAL_SECONDS,
     TelegramError,
     TelegramSender,
     split_message,
@@ -93,7 +94,7 @@ def rate_limited(retry_after: object) -> Response:
     return Response(429, json.dumps(data).encode())
 
 
-@pytest.mark.parametrize("retry_after", [3, MAX_RETRY_AFTER_SECONDS])
+@pytest.mark.parametrize("retry_after", [0, 3, MAX_RETRY_AFTER_SECONDS])
 def test_rate_limit_is_retried(retry_after: int) -> None:
     sleeps: list[float] = []
     sender(Fake(rate_limited(retry_after), ok()), sleeps).send("x")
@@ -151,3 +152,25 @@ def test_client_error_is_not_retried() -> None:
     with pytest.raises(TelegramError, match="回應 403"):
         sender(Fake(Response(403, b"not json")), sleeps).send("x")
     assert sleeps == []
+
+
+@pytest.mark.parametrize("data", [b"[]", b'{"parameters": null}', b'{"parameters": []}'])
+def test_unexpected_error_bodies_fail_cleanly(data: bytes) -> None:
+    sleeps: list[float] = []
+    with pytest.raises(TelegramError, match="回應 429"):
+        sender(Fake(Response(429, data)), sleeps).send("x")
+    with pytest.raises(TelegramError, match="回應 400"):
+        sender(Fake(Response(400, data)), sleeps).send("x")
+    assert sleeps == []
+
+
+def test_messages_are_spaced_apart() -> None:
+    sleeps: list[float] = []
+    fake = Fake(ok(), Response(400, b"{}"), ok(), ok())
+    s = sender(fake, sleeps)
+    s.send("a")
+    with pytest.raises(TelegramError):
+        s.send("b")
+    s.send("c" * 4096 + "\n" + "d")
+    assert len(fake.requests) == 4
+    assert sleeps == [MESSAGE_INTERVAL_SECONDS] * 3

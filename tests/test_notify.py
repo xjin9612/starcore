@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import shutil
@@ -164,15 +165,24 @@ Install = Callable[..., Fake]
 
 
 @pytest.fixture
-def bot(monkeypatch: pytest.MonkeyPatch) -> Install:
-    """設定 Telegram 環境變數，回傳安裝假 transport 的函式。"""
+def sleeps() -> list[float]:
+    return []
+
+
+@pytest.fixture
+def bot(monkeypatch: pytest.MonkeyPatch, sleeps: list[float]) -> Install:
+    """設定 Telegram 環境變數，回傳安裝假 transport 的函式。等待的秒數記在 sleeps。"""
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "-100")
     monkeypatch.setenv("TELEGRAM_THREAD_ID", "5")
 
     def install(*replies: Response) -> Fake:
         fake = Fake(*replies)
-        monkeypatch.setattr(telegram, "urllib_transport", fake)
+        monkeypatch.setattr(
+            telegram,
+            "TelegramSender",
+            functools.partial(telegram.TelegramSender, transport=fake, sleep=sleeps.append),
+        )
         return fake
 
     return install
@@ -210,17 +220,49 @@ def test_modified_articles_are_not_announced(repo: Path, bot: Install) -> None:
     assert fake.requests == []
 
 
+@pytest.mark.parametrize("missing", ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"])
+@pytest.mark.parametrize("value", [None, " "])
 def test_skipped_without_secrets(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    repo: Path,
+    bot: Install,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    missing: str,
+    value: str | None,
 ) -> None:
     before = git(repo, "rev-parse", "HEAD")
     copy_article(repo, "firecrawl/firecrawl")
     after = commit(repo, "add")
-    for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", "-100")
+    fake = bot()
+    if value is None:
+        monkeypatch.delenv(missing)
+    else:
+        monkeypatch.setenv(missing, value)
     assert main(["notify", "--before", before, "--after", after]) == 0
-    assert "略過通知" in caplog.text
+    assert "略過通知" in caplog.text and fake.requests == []
+
+
+def test_invalid_article_fails_without_sending(
+    repo: Path, bot: Install, caplog: pytest.LogCaptureFixture
+) -> None:
+    before = git(repo, "rev-parse", "HEAD")
+    path = copy_article(repo, "firecrawl/firecrawl")
+    path.write_text(path.read_text(encoding="utf-8").replace("rating: 推薦", "rating: 五星"))
+    after = commit(repo, "add")
+    fake = bot()
+    assert main(["notify", "--before", before, "--after", after]) == 2
+    assert "firecrawl.md：rating 只能是" in caplog.text and fake.requests == []
+
+
+def test_messages_are_spaced_apart(repo: Path, bot: Install, sleeps: list[float]) -> None:
+    before = git(repo, "rev-parse", "HEAD")
+    for name in ("firecrawl/firecrawl", "toeverything/AFFiNE", "HKUDS/CLI-Anything"):
+        copy_article(repo, name)
+    after = commit(repo, "add")
+    fake = bot(*[Response(200, b"{}")] * 3)
+    assert main(["notify", "--before", before, "--after", after]) == 0
+    assert len(fake.requests) == 3
+    assert sleeps == [telegram.MESSAGE_INTERVAL_SECONDS] * 2
 
 
 def test_without_thread_id_posts_to_general(

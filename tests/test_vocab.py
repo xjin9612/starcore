@@ -1,5 +1,3 @@
-"""vocab.py 的測試。"""
-
 from __future__ import annotations
 
 from collections.abc import Callable

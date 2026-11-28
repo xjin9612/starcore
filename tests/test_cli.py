@@ -1,5 +1,3 @@
-"""命令列（cli.py）的測試。"""
-
 from __future__ import annotations
 
 import json
@@ -120,13 +118,19 @@ def test_site_refuses_to_clear_other_directories(
     assert "不是 starcore 產生的網站" in caplog.text
 
 
-def test_site_output_must_be_a_real_directory(repo: Path) -> None:
+def test_site_output_must_be_a_real_directory(repo: Path, caplog: pytest.LogCaptureFixture) -> None:
     (repo / "out").write_text("x", encoding="utf-8")
     assert main(["site", "--out", "out"]) == 2
+    assert "輸出位置 out 不是目錄" in caplog.text
     (repo / "real").mkdir()
+    (repo / "real" / MARKER).touch()
+    (repo / "real" / "keep.txt").write_text("y", encoding="utf-8")
     (repo / "link").symlink_to(repo / "real", target_is_directory=True)
     assert main(["site", "--out", "link"]) == 2
-    assert (repo / "out").read_text(encoding="utf-8") == "x" and not any((repo / "real").iterdir())
+    assert "輸出位置 link 不是目錄" in caplog.text
+    assert (repo / "out").read_text(encoding="utf-8") == "x"
+    assert sorted(p.name for p in (repo / "real").iterdir()) == [MARKER, "keep.txt"]
+    assert (repo / "link").is_symlink()
 
 
 @pytest.mark.parametrize(
@@ -245,8 +249,9 @@ def test_empty_articles_directory_builds_an_empty_site(repo: Path) -> None:
     assert read(repo / "_site/data/articles.json") == {"items": []}
 
 
-def test_repo_files_build(tmp_path: Path) -> None:
+def test_repo_files_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """repo 自己的 articles/、repo_meta.json 與設定能建置成功。"""
+    monkeypatch.setenv("GITHUB_REPOSITORY", "me/starcore")
     args = ["--config", str(ROOT / "config.toml"), "--articles", str(ROOT / "articles")]
     args += ["--repo-meta", str(ROOT / "repo_meta.json"), "--tags", str(ROOT / "tags.toml")]
     args += ["site", "--out", str(tmp_path / "s"), "--web", str(ROOT / "web")]
@@ -282,7 +287,7 @@ class FakeGitHub:
                     "nameWithOwner": name,
                     "stargazerCount": 7,
                     "isArchived": False,
-                    "pushedAt": "2026-11-25T00:00:00Z",
+                    "pushedAt": "2026-11-25T20:00:00Z",
                     "primaryLanguage": {"name": "C"},
                     "licenseInfo": {"spdxId": "MIT"},
                 }
@@ -316,6 +321,8 @@ def test_meta_fetches_every_article(
     assert len(fake.queried) == 10 and sorted(data) == sorted(fake.queried)
     assert data["example-org/legacy-sync"]["missing"] is True
     assert data["obra/superpowers"]["stars"] == 7
+    # 20:00Z 是 Asia/Taipei（site.timezone）的隔天。
+    assert data["obra/superpowers"]["pushed_at"] == "2026-11-26"
     assert "nginx/nginx 在 GitHub 的名稱是 nginx/nginx-renamed" in caplog.text
     assert "example-org/legacy-sync：GitHub 查不到這個 repo" in caplog.text
 
@@ -343,17 +350,53 @@ def test_meta_only_new(repo: Path, github: Callable[..., FakeGitHub]) -> None:
     )
 
 
-def test_meta_requires_token_and_valid_articles(
-    repo: Path, github: Callable[..., FakeGitHub], monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("token", [None, " "])
+def test_meta_requires_token(
+    repo: Path,
+    github: Callable[..., FakeGitHub],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    token: str | None,
+) -> None:
+    fake = github()
+    if token is None:
+        monkeypatch.delenv("GITHUB_TOKEN")
+    else:
+        monkeypatch.setenv("GITHUB_TOKEN", token)
+    before = (repo / "repo_meta.json").read_text(encoding="utf-8")
+    assert main(["meta"]) == 2
+    assert "缺少環境變數 GITHUB_TOKEN" in caplog.text
+    assert fake.queried == [] and (repo / "repo_meta.json").read_text(encoding="utf-8") == before
+
+
+def test_meta_requires_valid_articles(
+    repo: Path, github: Callable[..., FakeGitHub], caplog: pytest.LogCaptureFixture
 ) -> None:
     fake = github()
     before = (repo / "repo_meta.json").read_text(encoding="utf-8")
     path = repo / "articles/nginx/nginx.md"
     path.write_text(path.read_text(encoding="utf-8").replace("rating: 必備", "rating: 五星"))
     assert main(["meta"]) == 2
-    monkeypatch.setenv("GITHUB_TOKEN", " ")
-    assert main(["meta"]) == 2
+    assert "nginx.md：rating 只能是" in caplog.text
     assert fake.queried == [] and (repo / "repo_meta.json").read_text(encoding="utf-8") == before
+
+
+def test_meta_write_failure_is_a_usage_error(
+    repo: Path,
+    github: Callable[..., FakeGitHub],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    github()
+    before = (repo / "repo_meta.json").read_text(encoding="utf-8")
+
+    def broken(*args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(repo_meta, "save", broken)
+    assert main(["meta"]) == 2
+    assert "無法寫入 repo_meta.json：disk full" in caplog.text
+    assert (repo / "repo_meta.json").read_text(encoding="utf-8") == before
 
 
 def test_meta_with_invalid_repo_meta_changes_nothing(
@@ -401,6 +444,17 @@ def test_site_reads_local_starstrata_files(repo: Path, fake_starstrata: FakeStar
     assert fake_starstrata.urls == []
     items = read(repo / "_site/data/articles.json")["items"]
     assert sum(i["trending"] for i in items) == 2
+
+
+def test_starstrata_matching_ignores_case(repo: Path) -> None:
+    (repo / "index.json").write_text('[["TOEVERYTHING/affine", "TypeScript", 1]]', encoding="utf-8")
+    trending = {"daily": {"all": [{"full_name": "toeverything/affine"}]}}
+    (repo / "trending.json").write_text(json.dumps(trending), encoding="utf-8")
+    args = ["--starstrata-index", "index.json", "--starstrata-trending", "trending.json"]
+    assert main(["site", *args]) == 0
+    items = {i["repo"]: i for i in read(repo / "_site/data/articles.json")["items"]}
+    assert {r for r, i in items.items() if i["trending"]} == {"toeverything/AFFiNE"}
+    assert {r for r, i in items.items() if i["in_starstrata"]} == {"toeverything/AFFiNE"}
 
 
 def test_site_without_starstrata_url(repo: Path, fake_starstrata: FakeStarstrata) -> None:

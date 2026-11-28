@@ -93,7 +93,8 @@ jobs:
             echo "repo 資訊沒有變動"
             exit 0
           fi
-          git commit -q -m "chore(data): $(TZ=Asia/Taipei date +%F) repo 資訊"
+          tz=$(uv run --no-dev python -c 'import tomllib; print(tomllib.load(open("config.toml", "rb"))["site"]["timezone"])')
+          git commit -q -m "chore(data): $(TZ="$tz" date +%F) repo 資訊"
           for attempt in 1 2 3; do
             if git pull --rebase -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"; then
               exit 0

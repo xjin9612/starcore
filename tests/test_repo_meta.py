@@ -61,6 +61,12 @@ def test_recorded_response() -> None:
         "o3": "atom",
         "n3": "atom",
     }
+    query = body(request)["query"]
+    for i in range(len(REPOS)):
+        assert f"r{i}: repository(owner: $o{i}, name: $n{i})" in query
+    fields = ["nameWithOwner", "stargazerCount", "isArchived", "pushedAt"]
+    fields += ["primaryLanguage { name }", "licenseInfo { spdxId }"]
+    assert all(f in query for f in fields)
 
 
 def node(**change: Any) -> dict[str, Any]:
@@ -179,6 +185,19 @@ def test_save_and_load(tmp_path: Path) -> None:
     assert repo_meta.load(path) == data
 
 
+def test_failed_save_keeps_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "repo_meta.json"
+    path.write_text("{}\n", encoding="utf-8")
+
+    def broken(self: Path, *args: Any, **kwargs: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", broken)
+    with pytest.raises(OSError, match="disk full"):
+        repo_meta.save(path, {"a/a": FOUND})
+    assert path.read_text(encoding="utf-8") == "{}\n" and list(tmp_path.iterdir()) == [path]
+
+
 def test_fixture_repo_meta_is_valid() -> None:
     assert len(repo_meta.load(FIXTURES / "repo_meta.json")) == 10
 
@@ -191,6 +210,8 @@ def test_fixture_repo_meta_is_valid() -> None:
         ({"o/a": 1}, "o/a：必須是物件"),
         ({"o/a": FOUND | {"stars": "abc"}}, "stars 必須是非負整數"),
         ({"o/a": FOUND | {"stars": True}}, "stars 必須是非負整數"),
+        ({"o/a": FOUND | {"stars": -1}}, "stars 必須是非負整數"),
+        ({"o/a": FOUND | {"license": ["MIT"]}}, "language 與 license 必須是字串或 null"),
         ({"o/a": FOUND | {"archived": "yes"}}, "archived 必須是 true 或 false"),
         ({"o/a": FOUND | {"language": 1}}, "language 與 license 必須是字串或 null"),
         ({"o/a": FOUND | {"pushed_at": "2026/11/24"}}, "pushed_at 必須是 YYYY-MM-DD"),

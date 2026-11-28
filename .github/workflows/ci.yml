@@ -41,7 +41,7 @@ jobs:
         run: uv run mypy
       - name: pytest
         run: uv run pytest
-      # pytest 只用 tests/fixtures/ 的示意文章，這一步驗證 articles/ 的真實文章。
+      # 用 repo 的 config.toml、articles/ 與 repo_meta.json 建置網站，與 site.yml 的 build 相同。
       - name: 建置網站
         run: uv run starcore site
 
