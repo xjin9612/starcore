@@ -10,6 +10,8 @@ const DATA_BASE = 'data/';
 const SKELETON_DELAY = 150;    // 載入超過這個毫秒數才顯示骨架，避免閃爍
 const RECENT_DAYS = 30;        // 「近 30 天新增」：本地日期的今天與前 29 天
 const RELATED_MAX = 3;         // 相關文章最多幾篇
+const PAGE_SIZE = 24;          // 列表一開始與每次載入更多時多顯示的篇數
+const AUTO_LOAD_MAX = PAGE_SIZE * 4; // 捲到底自動載入到這個篇數為止，之後只用按鈕，頁尾才捲得到
 const MAX_RESULTS = 8;         // 搜尋下拉最多幾筆
 const STATUS_TAGS = new Set(['stable', 'beta', 'experimental']); // 狀態標籤不拿來算「相關」
 
@@ -308,6 +310,41 @@ function filtersHtml(items, route) {
     </div>${tagPanelHtml(items, route)}`;
 }
 
+const listMoreHtml = (shown, total) => shown < total
+  ? `<p class="list-status">${esc(t('list.progress', { shown: fmt(shown), n: fmt(total) }))}</p><button type="button" class="btn" id="moreBtn">${esc(t('list.more', { n: fmt(total - shown) }))}</button>`
+  : `<p class="list-status">${esc(t('list.allShown', { n: fmt(total) }))}</p>`;
+
+// 新的卡片接在清單後面，不重繪已顯示的卡片，鍵盤焦點與捲動位置不受影響。
+// 按鈕給螢幕閱讀器與鍵盤使用：瀏覽模式移動閱讀位置時不一定捲動頁面，自動載入不一定會觸發。
+let moreIO = null;
+let loadMore = null;
+function watchMore(more) {
+  loadMore = null;
+  const list = $('#view ol.grid'), box = $('#listMore');
+  if (!list || !box) return;
+  loadMore = () => {
+    const from = list.children.length;
+    if (from >= more.items.length) return false;
+    const batch = more.items.slice(from, from + PAGE_SIZE);
+    list.insertAdjacentHTML('beforeend', batch.map(a => cardHtml(a, more.route)).join(''));
+    const shown = from + batch.length;
+    entry().listShown = shown;
+    box.innerHTML = listMoreHtml(shown, more.items.length);
+    $('#live').textContent = box.querySelector('.list-status').textContent;
+    return true;
+  };
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver(records => {
+    if (!records.some(r => r.isIntersecting)) return;
+    if (list.children.length >= AUTO_LOAD_MAX || !loadMore()) { io.disconnect(); return; }
+    // 接上後按鈕仍在範圍內時不會再觸發，重新觀察以取得新的初始判定
+    io.unobserve(box);
+    io.observe(box);
+  }, { rootMargin: '0px 0px 400px 0px' });
+  moreIO = io;
+  io.observe(box);
+}
+
 async function viewList(route, meta, all) {
   // 網址裡不存在的標籤或推薦程度直接忽略，並把網址改回乾淨的寫法
   route.tags = route.tags.filter(x => Object.hasOwn(VOCAB.tagInfo, x));
@@ -319,8 +356,12 @@ async function viewList(route, meta, all) {
   const list = sortItems(filterItems(all, route), route.sort);
   const cond = listConditions(route);
   const summary = `<p class="summary-line">${esc(t('summary', { cond: cond.length ? cond.join(sep()) + sep() : '', n: fmt(list.length) }))}</p>`;
+  // 先顯示 entry().listShown 篇（預設 PAGE_SIZE），其餘由「顯示更多」或 watchMore 接在後面；不超過一批時不顯示這一區
+  const shown = list.slice(0, entry().listShown || PAGE_SIZE);
+  route.more = { items: list, route };
+  const status = list.length > PAGE_SIZE ? `<div class="list-more" id="listMore">${listMoreHtml(shown.length, list.length)}</div>` : '';
   const body = list.length
-    ? `<ol class="grid" aria-label="${t('list.label')}">${list.map(a => cardHtml(a, route)).join('')}</ol>`
+    ? `<ol class="grid" aria-label="${t('list.label')}">${shown.map(a => cardHtml(a, route)).join('')}</ol>${status}`
     : emptyHtml('filter', t('empty.none'), t('empty.noneText'), `<button type="button" class="btn" data-clear>${t('filter.clear')}</button>`);
   return kpisHtml(meta, all) + head + filtersHtml(all, route) + summary + body;
 }
@@ -461,6 +502,9 @@ async function render(mode = 'update') {
     view.innerHTML = html;
     view.removeAttribute('aria-busy');
     if (skeletonShown) $('#live').textContent = t('live.loaded');
+    moreIO?.disconnect();
+    moreIO = null;
+    if (route.more) watchMore(route.more);
   } catch (e) {
     if (token !== renderToken) return;
     clearTimeout(skTimer);
@@ -567,6 +611,7 @@ function updateList(change, focusSel) {
   const r = currentRoute.name === 'list' ? { ...currentRoute, tags: [...currentRoute.tags] } : parseRoute('#/');
   change(r);
   if (currentRoute.name !== 'list') { location.hash = listHash(r); return; }
+  entry().listShown = 0;
   history.replaceState(history.state, '', listHash(r));
   render('update').then(() => focusSel && $(focusSel)?.focus({ preventScroll: true }));
 }
@@ -592,6 +637,10 @@ document.addEventListener('click', e => {
     updateList(r => { r.tags = r.tags.includes(tag) ? r.tags.filter(x => x !== tag) : [...r.tags, tag]; },
       inPanel ? `#tagPanel [data-tag="${CSS.escape(tag)}"]`
         : card ? `.card[data-repo="${CSS.escape(card.dataset.repo)}"] [data-tag="${CSS.escape(tag)}"]` : '[data-tagpanel="toggle"]');
+  } else if (b.id === 'moreBtn' && loadMore) {
+    const first = $('#view ol.grid').children.length;
+    loadMore();
+    $('#view ol.grid').children[first]?.querySelector('.name a')?.focus();
   } else if (b.dataset.cond) {
     updateList(r => { r[b.dataset.cond] = false; }, '[data-tagpanel="toggle"]');
   } else if (b.hasAttribute('data-clear')) {

@@ -158,6 +158,8 @@ button { font: inherit; color: inherit; }
 .tchip:disabled { opacity: .45; cursor: default; background: transparent; }
 .tp-foot { display: flex; justify-content: flex-end; gap: 12px; }
 
+.list-more { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 20px; }
+.list-status { text-align: center; color: var(--muted); font-size: 14px; margin: 0; }
 .summary-line { margin: 4px 0 12px; color: var(--muted); font-size: 14px; }
 
 /* 推薦程度徽章：顏色 + 文字 + 形狀，不只靠顏色 */

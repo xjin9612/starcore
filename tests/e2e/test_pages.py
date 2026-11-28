@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -567,3 +568,115 @@ def test_kpi_zero_is_not_a_link(page: Page, server_url: str) -> None:
     goto(page, server_url + "empty-zh/#/")
     expect(page.locator(".kpi dd")).to_have_count(4)
     expect(page.locator(".kpi .kpi-link")).to_have_count(0)
+
+
+# ---------------------------------------------------------------- 長清單分批載入
+
+
+def many_articles(n: int) -> Callable[[Any], Any]:
+    """在示意文章後面接上日期較舊的複本，湊滿 n 篇。"""
+
+    def change(data: Any) -> Any:
+        extra = []
+        for i in range(n - len(data["items"])):
+            a = dict(data["items"][i % len(data["items"])])
+            a["repo"] = f"copy/item-{i:03d}"
+            a["title"] = f"Copy {i:03d}"
+            a["discovered"] = f"2025-01-{1 + i % 28:02d}"
+            extra.append(a)
+        return {"items": data["items"] + extra}
+
+    return change
+
+
+def open_many(page: Page, base_url: str, n: int = 60) -> None:
+    patch_json(page, "articles", many_articles(n))
+    page.route(
+        "**/data/articles/copy/*.json",
+        lambda r: r.fulfill(json={"repo": "copy", "html": "<p>copy</p>", "toc": []}),
+    )
+    goto(page, base_url + "#/")
+
+
+def scroll_to_more(page: Page) -> None:
+    page.locator("#listMore").scroll_into_view_if_needed()
+
+
+def test_list_loads_more_when_scrolled(page: Page, base_url: str) -> None:
+    open_many(page, base_url)
+    expect_cards(page, 24)
+    expect(page.locator("#listMore .list-status")).to_have_text("已顯示 24 / 60 篇")
+    expect(page.locator("#moreBtn")).to_have_text("顯示更多（還有 36 篇）")
+    scroll_to_more(page)
+    expect_cards(page, 48)
+    scroll_to_more(page)
+    expect_cards(page, 60)
+    expect(page.locator("#listMore .list-status")).to_have_text("已顯示全部 60 篇")
+    expect(page.locator("#moreBtn")).to_have_count(0)
+    expect(page.locator("#live")).to_have_text("已顯示全部 60 篇")
+
+
+def test_auto_loading_stops_so_the_footer_is_reachable(page: Page, base_url: str) -> None:
+    open_many(page, base_url, 150)
+    for n in (48, 72, 96):
+        scroll_to_more(page)
+        expect_cards(page, n)
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_timeout(300)
+    expect_cards(page, 96)
+    expect(page.locator(".foot")).to_be_in_viewport()
+    page.click("#moreBtn")
+    expect_cards(page, 120)
+
+
+def test_more_button_moves_focus_to_the_first_new_card(page: Page, base_url: str) -> None:
+    page.add_init_script("delete window.IntersectionObserver")
+    open_many(page, base_url)
+    expect_cards(page, 24)
+    page.focus("#moreBtn")
+    page.keyboard.press("Enter")
+    expect_cards(page, 48)
+    expect(page.locator("#view .card .name a").nth(24)).to_be_focused()
+    expect(page.locator("#live")).to_have_text("已顯示 48 / 60 篇")
+
+
+def test_loading_more_keeps_focus(page: Page, base_url: str) -> None:
+    open_many(page, base_url)
+    last = page.locator("#view .card .name a").nth(23)
+    last.focus()
+    scroll_to_more(page)
+    expect_cards(page, 48)
+    expect(last).to_be_focused()
+
+
+def test_filter_change_starts_from_the_first_batch(page: Page, base_url: str) -> None:
+    open_many(page, base_url)
+    scroll_to_more(page)
+    expect_cards(page, 48)
+    page.evaluate("window.scrollTo(0, 0)")
+    page.click('[data-sort="rating"]')
+    page.wait_for_function("location.hash === '#/?sort=rating'")
+    expect_cards(page, 24)
+
+
+def test_back_restores_loaded_cards_and_scroll(page: Page, base_url: str) -> None:
+    open_many(page, base_url)
+    scroll_to_more(page)
+    expect_cards(page, 48)
+    # 選第 2 批前段的卡片：返回後它離清單底部夠遠，不會立刻再載入下一批
+    target = page.locator("#view .card .name a").nth(26)
+    target.scroll_into_view_if_needed()
+    y = page.evaluate("window.scrollY")
+    target.click()
+    page.wait_for_function("location.hash.startsWith('#/a/')")
+    page.go_back()
+    page.wait_for_function("location.hash === '#/'")
+    expect_cards(page, 48)
+    page.wait_for_function(f"Math.abs(window.scrollY - {y}) <= 2")
+    expect(page.locator("#view .card .name a").nth(26)).to_be_focused()
+
+
+def test_short_lists_have_no_more_section(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    expect_cards(page, 10)
+    expect(page.locator("#listMore")).to_have_count(0)
