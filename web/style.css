@@ -198,6 +198,24 @@ body:has(.a-page) .subnav { position: static; }
 .tag[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .c-foot { margin-top: auto; display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); padding-top: 4px; }
 
+/* 列表檢視：一篇一列 */
+.rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.rows > li + li { border-top: 1px solid var(--border); }
+.row { position: relative; display: grid; grid-template-columns: 8em minmax(10em, 16em) minmax(0, 1fr) minmax(0, 17em) 5.5em 6.5em; gap: 4px 16px; align-items: center; padding: 10px 16px; }
+.row:hover { background: var(--accent-soft); }
+.row:has(.name a:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.row .name { font-size: 16px; line-height: 22px; }
+.row .name a::after { border-radius: 0; }
+.row .repo-name { margin-top: 0; font-size: 13px; }
+.r-main { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.r-main .flags { display: inline-flex; gap: 6px; }
+.row .sum { -webkit-line-clamp: 1; color: var(--muted); }
+.row .tags { flex-wrap: nowrap; overflow: hidden; }
+.row .tag { white-space: nowrap; }
+.r-stars, .r-date { font-size: 14px; color: var(--muted); white-space: nowrap; justify-self: end; }
+.row.sk-row { grid-template-columns: 1fr 2fr; padding: 16px; }
+.row.sk-row:hover { background: none; }
+
 .btn { height: 40px; padding: 0 16px; border-radius: var(--radius-sm); border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 600; white-space: nowrap; }
 .btn:hover { border-color: var(--accent); background: var(--accent-soft); }
 
@@ -332,6 +350,8 @@ a.fam-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
   .search { width: auto; flex: 0 1 300px; min-width: 0; }
   .a-layout { grid-template-columns: minmax(0, var(--read-max)); grid-template-areas: 'head' 'side' 'body'; }
   .a-side { position: static; margin-top: 20px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
+  .row { grid-template-columns: 8em minmax(9em, 14em) minmax(0, 1fr) 5.5em 6.5em; }
+  .row .tags { display: none; }
 }
 @media (max-width: 720px) {
   /* 頁尾：家族導覽與原始碼連結改成上下排列、靠左，按鈕放不下時換行 */
@@ -361,6 +381,11 @@ a.fam-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
   .f-right { margin-left: 0; flex-wrap: wrap; }
   .tp-cat { grid-template-columns: 1fr; gap: 6px; }
   .grid { grid-template-columns: 1fr; gap: 12px; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'main rate' 'sum sum'; align-items: start; padding: 12px 14px; }
+  .r-main { grid-area: main; }
+  .r-rate { grid-area: rate; }
+  .row .sum { grid-area: sum; -webkit-line-clamp: 2; }
+  .r-stars, .r-date { display: none; }
   .a-head h2 { font-size: 24px; line-height: 32px; }
   .a-head .a-sum { font-size: 16px; }
   .info { grid-template-columns: 1fr; gap: 2px; }
@@ -368,6 +393,6 @@ a.fam-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
   .a-side { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .card, .tag, .tchip, .seg button, .tab, .btn, .tag-card { transition: border-color .12s, background-color .12s, color .12s; }
+  .card, .row, .tag, .tchip, .seg button, .tab, .btn, .tag-card { transition: border-color .12s, background-color .12s, color .12s; }
 }
 .no-transition *, .no-transition *::before, .no-transition *::after { transition: none !important; }

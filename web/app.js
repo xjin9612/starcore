@@ -10,10 +10,16 @@ const DATA_BASE = 'data/';
 const SKELETON_DELAY = 150;    // 載入超過這個毫秒數才顯示骨架，避免閃爍
 const RECENT_DAYS = 30;        // 「近 30 天新增」：本地日期的今天與前 29 天
 const RELATED_MAX = 3;         // 相關文章最多幾篇
-const PAGE_SIZE = 24;          // 列表一開始與每次載入更多時多顯示的篇數
-const AUTO_LOAD_MAX = PAGE_SIZE * 4; // 捲到底自動載入到這個篇數為止，之後只用按鈕，頁尾才捲得到
+const PAGE_SIZE = 24;          // 卡片檢視一開始與每次載入更多時多顯示的篇數；列表檢視加倍
+const AUTO_LOAD_BATCHES = 4;   // 捲到底自動載入到這麼多批為止，之後只用按鈕，頁尾才捲得到
 const MAX_RESULTS = 8;         // 搜尋下拉最多幾筆
 const STATUS_TAGS = new Set(['beta', 'experimental']); // 狀態標籤不拿來算「相關」
+const VIEWS = ['cards', 'list'];
+const VIEW_KEY = 'starcore-view';
+// 檢視方式是個人偏好，存在瀏覽器，不寫進網址
+let listView = 'cards';
+try { const v = localStorage.getItem(VIEW_KEY); if (VIEWS.includes(v)) listView = v; } catch (e) {}
+const pageSize = () => listView === 'list' ? PAGE_SIZE * 2 : PAGE_SIZE;
 
 // 語言由產生器依 site.locale 寫入的 <html lang> 決定
 const LOCALE = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'zh-TW';
@@ -214,6 +220,25 @@ function cardHtml(a, route) {
   </article></li>`;
 }
 
+// 列表檢視的一列：標籤最多 2 個，才不會被欄寬截斷；窄螢幕只留標題、推薦程度與摘要
+function rowHtml(a, route) {
+  const sel = new Set(route?.tags || []);
+  const m = a.repo_meta || {};
+  const flags = [
+    m.archived ? `<span class="flag archived" title="${esc(t('flag.archivedTitle'))}">${t('flag.archived')}</span>` : '',
+    a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
+  ].join('');
+  return `<li><article class="row" data-repo="${esc(a.repo)}">
+    <div class="r-rate">${ratingHtml(a.rating)}</div>
+    <div class="r-main"><h3 class="name"><a href="${articleHref(a.repo)}">${esc(a.title)}</a></h3><div class="repo-name">${esc(a.repo)}</div>${flags ? `<span class="flags">${flags}</span>` : ''}</div>
+    <p class="sum">${esc(a.summary)}</p>
+    <ul class="tags" aria-label="${t('card.tags')}">${a.tags.slice(0, 2).map(tag => `<li><button type="button" class="tag" data-tag="${esc(tag)}" aria-pressed="${sel.has(tag)}" title="${esc(tagTitle(tag))}"><span aria-hidden="true">#</span>${esc(tag)}<span class="sr">${esc(t('card.filterTag', { tag }))}</span></button></li>`).join('')}</ul>
+    <span class="r-stars">${m.stars != null ? `<span class="stars">${ICON.star}<span aria-hidden="true">${fmt(m.stars)}</span><span class="sr">${esc(t('stars.sr', { n: fmt(m.stars) }))}</span></span>` : ''}</span>
+    <span class="r-date"><span aria-hidden="true">${esc(a.discovered)}</span><span class="sr">${esc(t('card.discovered', { date: a.discovered }))}</span></span>
+  </article></li>`;
+}
+const itemHtml = (a, route) => listView === 'list' ? rowHtml(a, route) : cardHtml(a, route);
+
 // pageTitle：狀態佔滿整頁時為 true，標題改用可接收焦點的頁面 h2
 function emptyHtml(kind, title, text, action = '', pageTitle = false) {
   // 插圖：error 是錯開的斷層；filter 只有地層；其他在地層上加一截岩芯。
@@ -234,9 +259,11 @@ const errorHtml = () => emptyHtml('error', t('error.title'), t('error.text'), `<
 /* ===== 載入骨架 ===== */
 const skCards = n => `<ol class="grid" aria-hidden="true">${Array.from({ length: n }, () => `<li><div class="card sk-card">
   <span class="sk w50"></span><span class="sk h24 w70"></span><span class="sk w90"></span><span class="sk w70"></span></div></li>`).join('')}</ol>`;
+const skRows = n => `<ol class="rows" aria-hidden="true">${'<li><div class="row sk-row"><span class="sk w70"></span><span class="sk w90"></span></div></li>'.repeat(n)}</ol>`;
 function skeletonHtml(route) {
   if (route.name === 'article') return `<div class="sk-article" aria-hidden="true"><span class="sk h28 w50"></span><span class="sk w70"></span><span class="sk w90"></span><span class="sk w90"></span><span class="sk w70"></span></div>`;
-  return `<div class="kpis" aria-hidden="true">${'<div class="kpi"><span class="sk w50"></span><span class="sk h24 w30"></span></div>'.repeat(4)}</div><div class="sk-gap"></div>${skCards(6)}`;
+  const items = route.name === 'list' && listView === 'list' ? skRows(10) : skCards(6);
+  return `<div class="kpis" aria-hidden="true">${'<div class="kpi"><span class="sk w50"></span><span class="sk h24 w30"></span></div>'.repeat(4)}</div><div class="sk-gap"></div>${items}`;
 }
 
 /* =====================================================================
@@ -293,6 +320,7 @@ function filtersHtml(items, route) {
   const ratings = [{ key: 'all', name: t('filter.all') }, ...VOCAB.ratings];
   const seg = ratings.map(r => `<button type="button" data-rating="${esc(r.key)}" aria-pressed="${route.rating === r.key}">${esc(r.name)}</button>`).join('');
   const sorts = SORTS.map(s => `<button type="button" data-sort="${s}" aria-pressed="${route.sort === s}">${t('sort.' + s)}</button>`).join('');
+  const views = VIEWS.map(v => `<button type="button" data-view="${v}" aria-pressed="${listView === v}">${t('view.' + v)}</button>`).join('');
   const open = !!entry().tagPanel;
   const condNames = { recent: t('filter.recent'), archived: t('filter.archived') };
   const conds = Object.keys(condNames).filter(k => route[k]).map(k => {
@@ -305,7 +333,8 @@ function filtersHtml(items, route) {
       <div class="f-group"><span class="f-label" id="fRating">${t('filter.rating')}</span><div class="seg" role="group" aria-labelledby="fRating">${seg}</div></div>
       <div class="f-group"><button type="button" class="tag-btn" data-tagpanel="toggle" aria-expanded="${open}" aria-controls="tagPanel">${ICON.tag}${t('filter.tagsOpen')}${route.tags.length ? `<span class="badge">${route.tags.length}</span>` : ''}</button>
         <div class="selected">${selected}${clear}</div></div>
-      <div class="f-right"><div class="f-group"><span class="f-label" id="fSort">${t('filter.sort')}</span><div class="seg" role="group" aria-labelledby="fSort">${sorts}</div></div></div>
+      <div class="f-right"><div class="f-group"><span class="f-label" id="fView">${t('filter.view')}</span><div class="seg" role="group" aria-labelledby="fView">${views}</div></div>
+        <div class="f-group"><span class="f-label" id="fSort">${t('filter.sort')}</span><div class="seg" role="group" aria-labelledby="fSort">${sorts}</div></div></div>
     </div>${tagPanelHtml(items, route)}`;
 }
 
@@ -313,19 +342,19 @@ const listMoreHtml = (shown, total) => shown < total
   ? `<p class="list-status">${esc(t('list.progress', { shown: fmt(shown), n: fmt(total) }))}</p><button type="button" class="btn" id="moreBtn">${esc(t('list.more', { n: fmt(total - shown) }))}</button>`
   : `<p class="list-status">${esc(t('list.allShown', { n: fmt(total) }))}</p>`;
 
-// 新的卡片接在清單後面，不重繪已顯示的卡片，鍵盤焦點與捲動位置不受影響。
+// 新的項目接在清單後面，不重繪已顯示的項目，鍵盤焦點與捲動位置不受影響。
 // 按鈕給螢幕閱讀器與鍵盤使用：瀏覽模式移動閱讀位置時不一定捲動頁面，自動載入不一定會觸發。
 let moreIO = null;
 let loadMore = null;
 function watchMore(more) {
   loadMore = null;
-  const list = $('#view ol.grid'), box = $('#listMore');
+  const list = $('#listItems'), box = $('#listMore');
   if (!list || !box) return;
   loadMore = () => {
     const from = list.children.length;
     if (from >= more.items.length) return false;
-    const batch = more.items.slice(from, from + PAGE_SIZE);
-    list.insertAdjacentHTML('beforeend', batch.map(a => cardHtml(a, more.route)).join(''));
+    const batch = more.items.slice(from, from + pageSize());
+    list.insertAdjacentHTML('beforeend', batch.map(a => itemHtml(a, more.route)).join(''));
     const shown = from + batch.length;
     entry().listShown = shown;
     box.innerHTML = listMoreHtml(shown, more.items.length);
@@ -335,7 +364,7 @@ function watchMore(more) {
   if (!('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver(records => {
     if (!records.some(r => r.isIntersecting)) return;
-    if (list.children.length >= AUTO_LOAD_MAX || !loadMore()) { io.disconnect(); return; }
+    if (list.children.length >= pageSize() * AUTO_LOAD_BATCHES || !loadMore()) { io.disconnect(); return; }
     // 接上後按鈕仍在範圍內時不會再觸發，重新觀察以取得新的初始判定
     io.unobserve(box);
     io.observe(box);
@@ -355,12 +384,12 @@ async function viewList(route, meta, all) {
   const list = sortItems(filterItems(all, route), route.sort);
   const cond = listConditions(route);
   const summary = `<p class="summary-line">${esc(t('summary', { cond: cond.length ? cond.join(sep()) + sep() : '', n: fmt(list.length) }))}</p>`;
-  // 先顯示 entry().listShown 篇（預設 PAGE_SIZE），其餘由「顯示更多」或 watchMore 接在後面；不超過一批時不顯示這一區
-  const shown = list.slice(0, entry().listShown || PAGE_SIZE);
+  // 先顯示 entry().listShown 篇（預設一批），其餘由「顯示更多」或 watchMore 接在後面；不超過一批時不顯示這一區
+  const shown = list.slice(0, entry().listShown || pageSize());
   route.more = { items: list, route };
-  const status = list.length > PAGE_SIZE ? `<div class="list-more" id="listMore">${listMoreHtml(shown.length, list.length)}</div>` : '';
+  const status = list.length > pageSize() ? `<div class="list-more" id="listMore">${listMoreHtml(shown.length, list.length)}</div>` : '';
   const body = list.length
-    ? `<ol class="grid" aria-label="${t('list.label')}">${shown.map(a => cardHtml(a, route)).join('')}</ol>${status}`
+    ? `<ol class="${listView === 'list' ? 'rows' : 'grid'}" id="listItems" aria-label="${t('list.label')}">${shown.map(a => itemHtml(a, route)).join('')}</ol>${status}`
     : emptyHtml('filter', t('empty.none'), t('empty.noneText'), `<button type="button" class="btn" data-clear>${t('filter.clear')}</button>`);
   return kpisHtml(meta, all) + head + filtersHtml(all, route) + summary + body;
 }
@@ -632,15 +661,21 @@ document.addEventListener('click', e => {
     updateList(r => { r.rating = b.dataset.rating; }, `[data-rating="${CSS.escape(b.dataset.rating)}"]`);
   } else if (b.dataset.sort) {
     updateList(r => { r.sort = b.dataset.sort; }, `[data-sort="${b.dataset.sort}"]`);
+  } else if (b.dataset.view) {
+    if (b.dataset.view === listView) return;
+    listView = b.dataset.view;
+    try { localStorage.setItem(VIEW_KEY, listView); } catch (e) {}
+    entry().listShown = 0;
+    render('update').then(() => $(`[data-view="${listView}"]`)?.focus({ preventScroll: true }));
   } else if (b.dataset.tag) {
-    const tag = b.dataset.tag, inPanel = !!b.closest('#tagPanel'), card = b.closest('.card');
+    const tag = b.dataset.tag, inPanel = !!b.closest('#tagPanel'), item = b.closest('.card, .row');
     updateList(r => { r.tags = r.tags.includes(tag) ? r.tags.filter(x => x !== tag) : [...r.tags, tag]; },
       inPanel ? `#tagPanel [data-tag="${CSS.escape(tag)}"]`
-        : card ? `.card[data-repo="${CSS.escape(card.dataset.repo)}"] [data-tag="${CSS.escape(tag)}"]` : '[data-tagpanel="toggle"]');
+        : item ? `[data-repo="${CSS.escape(item.dataset.repo)}"] [data-tag="${CSS.escape(tag)}"]` : '[data-tagpanel="toggle"]');
   } else if (b.id === 'moreBtn' && loadMore) {
-    const first = $('#view ol.grid').children.length;
+    const first = $('#listItems').children.length;
     loadMore();
-    $('#view ol.grid').children[first]?.querySelector('.name a')?.focus();
+    $('#listItems').children[first]?.querySelector('.name a')?.focus();
   } else if (b.dataset.cond) {
     updateList(r => { r[b.dataset.cond] = false; }, '[data-tagpanel="toggle"]');
   } else if (b.hasAttribute('data-clear')) {

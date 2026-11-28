@@ -41,6 +41,7 @@ DYNAMIC_KEYS = {
     "route.": {"route.list", "route.tags"},
     "sort.": {"sort.new", "sort.rating", "sort.stars"},
     "theme.": {"theme.auto", "theme.light", "theme.dark"},
+    "view.": {"view.cards", "view.list"},
 }
 
 

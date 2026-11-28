@@ -716,6 +716,90 @@ def test_short_lists_have_no_more_section(page: Page, base_url: str) -> None:
     expect(page.locator("#listMore")).to_have_count(0)
 
 
+# ---------------------------------------------------------------- 列表檢視
+
+LIST_VIEW = "localStorage.setItem('starcore-view', 'list')"
+
+
+def expect_rows(page: Page, n: int) -> None:
+    expect(page.locator("#view ol.rows > li")).to_have_count(n)
+
+
+def test_list_view_toggle_is_remembered(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    expect(page.locator('[data-view="cards"]')).to_have_attribute("aria-pressed", "true")
+    page.click('[data-view="list"]')
+    expect_rows(page, 10)
+    expect(page.locator('[data-view="list"]')).to_be_focused()
+    expect(page.locator('[data-view="list"]')).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("location.hash") == "#/", "檢視方式不寫進網址"
+    row = page.locator('.row[data-repo="nginx/nginx"]')
+    expect(row.locator(".name a")).to_have_text("NGINX")
+    expect(row.locator(".repo-name")).to_have_text("nginx/nginx")
+    expect(row.locator(".rating")).to_contain_text("必備")
+    expect(row.locator(".tags .tag")).to_have_count(2)
+    expect(row.locator(".r-date")).to_contain_text("2026-")
+    goto(page, base_url + "#/?sort=rating")
+    expect_rows(page, 10)
+    page.click('[data-view="cards"]')
+    expect_cards(page, 10)
+    goto(page, base_url)
+    expect_cards(page, 10)
+
+
+def test_list_view_loads_twice_as_many_per_batch(page: Page, base_url: str) -> None:
+    page.add_init_script(LIST_VIEW)
+    open_many(page, base_url, 250)
+    expect_rows(page, 48)
+    expect(page.locator("#listMore .list-status")).to_have_text("已顯示 48 / 250 篇")
+    for n in (96, 144, 192):
+        scroll_to_more(page)
+        expect_rows(page, n)
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_timeout(300)
+    expect_rows(page, 192)
+    page.click("#moreBtn")
+    expect_rows(page, 240)
+    expect(page.locator("#view .row .name a").nth(192)).to_be_focused()
+
+
+def test_list_view_row_tag_filters(page: Page, base_url: str) -> None:
+    page.add_init_script(LIST_VIEW)
+    goto(page, base_url)
+    tag = page.locator('.row[data-repo="nginx/nginx"] [data-tag="cpp"]')
+    tag.click()
+    page.wait_for_function("location.hash === '#/?tags=cpp'")
+    expect_rows(page, 1)
+    expect(page.locator('.row[data-repo="nginx/nginx"] [data-tag="cpp"]')).to_be_focused()
+
+
+def test_list_view_back_restores_rows(page: Page, base_url: str) -> None:
+    page.add_init_script(LIST_VIEW)
+    open_many(page, base_url)
+    scroll_to_more(page)
+    expect_rows(page, 60)
+    target = page.locator("#view .row .name a").nth(50)
+    target.click()
+    page.wait_for_function("location.hash.startsWith('#/a/')")
+    page.go_back()
+    page.wait_for_function("location.hash === '#/'")
+    expect_rows(page, 60)
+    expect(page.locator("#view .row .name a").nth(50)).to_be_focused()
+
+
+def test_list_view_on_phone(open_page: OpenPage, base_url: str) -> None:
+    page = open_page(390, 800)
+    page.add_init_script(LIST_VIEW)
+    goto(page, base_url)
+    row = page.locator('.row[data-repo="nginx/nginx"]')
+    expect(row.locator(".name a")).to_be_visible()
+    expect(row.locator(".rating")).to_be_visible()
+    expect(row.locator(".sum")).to_be_visible()
+    for hidden in (".tags", ".r-stars", ".r-date"):
+        expect(row.locator(hidden)).to_be_hidden()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "不出現水平捲動"
+
+
 # ---------------------------------------------------------------- 頁尾
 
 
