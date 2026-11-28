@@ -4,7 +4,7 @@ summary: 兩百多個附人格、流程與交付物的 AI agent 提示詞，可�
 discovered: 2026-03-11
 repo: msitarzewski/agency-agents
 tags: [multi-lang, agent-skills, ai, resources, dev-tools]
-rating: 可參考
+rating: 參考
 source: 其他
 ---
 # Agency Agents
@@ -90,7 +90,7 @@ Agency Agents（README 稱為 The Agency）是一套 AI agent 角色定義集，
 | 社群活躍度 | 5 | 貢獻者多，持續合併 PR，有多語言翻譯 |
 | 長期前景 | 3 | 角色持續增加，但數量擴張快於品質把關 |
 
-- **推薦指數**：可參考。結構化的寫法與多工具安裝很有參考價值，但角色品質不一，也沒有證據顯示能提升產出；適合挑幾個角色改寫後使用，不適合整包導入。
+- **推薦指數**：參考。結構化的寫法與多工具安裝很有參考價值，但角色品質不一，也沒有證據顯示能提升產出；適合挑幾個角色改寫後使用，不適合整包導入。
 - **適合對象**：已經在用 AI 編碼工具、想要現成角色當起點，或想學習怎麼寫 agent 提示詞的開發者與團隊。
 
 ## 🔗 參考來源

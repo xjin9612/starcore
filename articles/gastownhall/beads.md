@@ -5,7 +5,7 @@ discovered: 2026-07-15
 repo: gastownhall/beads
 homepage: https://beads.gascity.com
 tags: [golang, cli-tools, ai]
-rating: 可參考
+rating: 參考
 source: 其他
 ---
 # Beads
@@ -88,7 +88,7 @@ Beads（指令 `bd`）是專為 AI 程式設計代理設計的 issue tracker，�
 | 社群活躍度 | 5 | 貢獻者多、發版頻繁，周邊工具豐富 |
 | 長期前景 | 4 | 已進入 1.x 並有組織維護；架構仍在快速演進 |
 
-- **推薦指數**：可參考。概念新穎，開創了「給代理用的 issue tracker」這個類別，適合長期、多 session 或多代理的開發。代價是 Dolt 帶來的同步與升級複雜度，以及代理不一定確實遵守的問題；單人、短期的專案用 markdown 計畫檔就夠了。
+- **推薦指數**：參考。概念新穎，開創了「給代理用的 issue tracker」這個類別，適合長期、多 session 或多代理的開發。代價是 Dolt 帶來的同步與升級複雜度，以及代理不一定確實遵守的問題；單人、短期的專案用 markdown 計畫檔就夠了。
 - **適合對象**：重度使用 Claude Code、Codex 等代理，願意花時間調整工作流程的開發者。
 
 ## 🔗 參考來源

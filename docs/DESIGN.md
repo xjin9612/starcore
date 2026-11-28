@@ -46,7 +46,7 @@ starcore 是作者整理的 GitHub 項目評測文章站：每篇文章介紹一
 |---|---|---|
 | 必備 | `accent` 實心、`on-accent` 文字 | ●●●● |
 | 推薦 | `accent` 外框、`accent-soft` 底 | ●●●○ |
-| 可參考 | `control-border` 外框 | ●●○○ |
+| 參考 | `control-border` 外框 | ●●○○ |
 | 觀望 | `control-border` 虛線外框、`muted` 文字 | ●○○○ |
 
 ## 版面

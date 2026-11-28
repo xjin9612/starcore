@@ -5,7 +5,7 @@ discovered: 2026-09-06
 repo: aozorae/Edgechat
 homepage: https://echat.azora.top
 tags: [vue, javascript, fullstack, self-hosted, beta]
-rating: 可參考
+rating: 參考
 source: 其他
 ---
 # EdgeChat
@@ -90,7 +90,7 @@ EdgeChat 是完全跑在 Cloudflare 上的自架團隊聊天系統，有群組�
 | 社群活躍度 | 3 | 更新頻繁，但主要靠作者一人 |
 | 長期前景 | 3 | 專案年輕、綁定 Cloudflare，維護者規模小 |
 
-- **推薦指數**：可參考。對已經在用 Cloudflare、想低成本自架聊天的小團隊，它是很省事的選擇，Telegram 橋接也實用。專案還年輕、主要靠一人維護，又綁定單一平台，不建議當作重要團隊的唯一溝通管道。
+- **推薦指數**：參考。對已經在用 Cloudflare、想低成本自架聊天的小團隊，它是很省事的選擇，Telegram 橋接也實用。專案還年輕、主要靠一人維護，又綁定單一平台，不建議當作重要團隊的唯一溝通管道。
 - **適合對象**：熟悉 Cloudflare 的小團隊與社群；想學 Workers、Durable Objects、D1、R2 完整組合的開發者。需要端對端加密、合規稽核或 iOS 原生 App 的團隊不適合。
 
 ## 🔗 參考來源

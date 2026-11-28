@@ -4,7 +4,7 @@ summary: 從零訓練小型語言模型的教學專案
 discovered: 2026-11-12
 repo: jingyaogong/minimind
 tags: [python, ai, learning, experimental]
-rating: 可參考
+rating: 參考
 source: starstrata
 source_url: https://xjin9612.github.io/starstrata/#/repo/jingyaogong/minimind
 ---
@@ -55,7 +55,7 @@ source_url: https://xjin9612.github.io/starstrata/#/repo/jingyaogong/minimind
 | 社群活躍度 | ★★★★☆ 4/5 | 示意 |
 | 長期前景 | ★★★☆☆ 3/5 | 示意 |
 
-**推薦指數**：可參考。當作學習教材很好，但不是拿來用在產品的模型。
+**推薦指數**：參考。當作學習教材很好，但不是拿來用在產品的模型。
 
 **適合對象**：對這個領域有興趣的開發者。
 

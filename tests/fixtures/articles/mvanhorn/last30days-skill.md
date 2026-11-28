@@ -4,7 +4,7 @@ summary: 跨多個社群平台研究主題並整理摘要的 agent skill
 discovered: 2026-11-10
 repo: mvanhorn/last30days-skill
 tags: [python, ai, automation, beta]
-rating: 可參考
+rating: 參考
 source: starstrata
 ---
 # last30days-skill
@@ -54,7 +54,7 @@ source: starstrata
 | 社群活躍度 | ★★★★☆ 4/5 | 示意 |
 | 長期前景 | ★★★☆☆ 3/5 | 示意 |
 
-**推薦指數**：可參考。概念實用，但依賴多個外部平台，穩定性要實測。
+**推薦指數**：參考。概念實用，但依賴多個外部平台，穩定性要實測。
 
 **適合對象**：對這個領域有興趣的開發者。
 

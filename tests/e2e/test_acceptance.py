@@ -37,7 +37,7 @@ def card(page: Page, title: str) -> Any:
 
 @pytest.mark.parametrize(
     ("rating", "label", "count"),
-    [("must", "必備", 2), ("rec", "推薦", 4), ("ref", "可參考", 2), ("watch", "觀望", 2)],
+    [("must", "必備", 2), ("rec", "推薦", 4), ("ref", "參考", 2), ("watch", "觀望", 2)],
 )
 def test_each_rating(page: Page, base_url: str, rating: str, label: str, count: int) -> None:
     goto(page, base_url)

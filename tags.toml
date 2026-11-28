@@ -10,7 +10,7 @@
 ratings = [
   { key = "must", label = "必備", label_en = "Must-have", desc = "同類首選，建議直接導入", desc_en = "Best in class; adopt it" },
   { key = "rec", label = "推薦", label_en = "Recommended", desc = "值得一試，適合多數情境", desc_en = "Worth trying; fits most cases" },
-  { key = "ref", label = "可參考", label_en = "Worth a look", desc = "特定情境有用，或當作替代方案", desc_en = "Useful in specific cases or as an alternative" },
+  { key = "ref", label = "參考", label_en = "Worth a look", desc = "特定情境有用，或當作替代方案", desc_en = "Useful in specific cases or as an alternative" },
   { key = "watch", label = "觀望", label_en = "Watching", desc = "有潛力但還不成熟，或有疑慮", desc_en = "Promising but immature, or has concerns" },
 ]
 

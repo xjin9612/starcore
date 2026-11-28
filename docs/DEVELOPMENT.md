@@ -157,7 +157,7 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 | `discovered` | 是 | `YYYY-MM-DD` |
 | `repo` | 是 | `owner/name`，必須與檔案路徑 `articles/<owner>/<name>.md` 完全相同 |
 | `tags` | 是 | `[a, b, c]`，3 到 5 個，只能用 `tags.toml` 的標籤，至少一個來自 `required` 分類（程式語言 & 框架），不可重複 |
-| `rating` | 是 | `tags.toml` 的 `ratings[].label` 之一（必備／推薦／可參考／觀望） |
+| `rating` | 是 | `tags.toml` 的 `ratings[].label` 之一（必備／推薦／參考／觀望） |
 | `source` | 是 | `tags.toml` 的 `sources[].label` 之一（社群／starstrata／其他） |
 | `homepage` | 否 | `https://` 開頭 |
 | `source_url` | 否 | `https://` 開頭 |
