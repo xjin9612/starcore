@@ -4,7 +4,7 @@ summary: 讓 AI agent 產出實用單檔 HTML 的 skill 集，涵蓋線框稿、
 discovered: 2026-11-29
 repo: plannotator/effective-html
 homepage: https://www.effectivehtml.com
-tags: [multi-lang, ai, design, frontend, beta]
+tags: [multi-lang, agent-skills, ai, design, beta]
 rating: 可參考
 source: 其他
 ---

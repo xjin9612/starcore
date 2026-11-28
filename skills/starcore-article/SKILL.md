@@ -130,6 +130,7 @@ source_url: https://…          # 來源網址，沒有就省略這一行
 | `framework` | 框架 |
 | `api` | API 相關 |
 | `database` | 資料庫相關 |
+| `agent-skills` | AI agent 的 skill、提示詞與設定集 |
 | `resources` | 資源清單 |
 
 ### 領域分類

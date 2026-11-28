@@ -57,6 +57,7 @@ tags = [
   { tag = "framework", desc = "框架", desc_en = "Frameworks" },
   { tag = "api", desc = "API 相關", desc_en = "APIs" },
   { tag = "database", desc = "資料庫相關", desc_en = "Databases" },
+  { tag = "agent-skills", desc = "AI agent 的 skill、提示詞與設定集", desc_en = "Skills, prompts and configs for AI agents" },
   { tag = "resources", desc = "資源清單", desc_en = "Resource lists" },
 ]
 
