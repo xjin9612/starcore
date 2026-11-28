@@ -31,6 +31,30 @@
   "pushed_at": "2026-11-28",
   "stars": 25937
  },
+ "c0re100/qBittorrent-Enhanced-Edition": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:18:37+00:00",
+  "language": "C++",
+  "license": null,
+  "pushed_at": "2026-11-28",
+  "stars": 27090
+ },
+ "donutbrowser/donutbrowser": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:18:37+00:00",
+  "language": "Rust",
+  "license": "AGPL-3.0",
+  "pushed_at": "2026-11-23",
+  "stars": 4410
+ },
+ "espanso/espanso": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:18:37+00:00",
+  "language": "Rust",
+  "license": "GPL-3.0",
+  "pushed_at": "2026-11-22",
+  "stars": 14852
+ },
  "files-community/Files": {
   "archived": false,
   "fetched_at": "2026-11-28T11:16:34+00:00",
@@ -38,6 +62,22 @@
   "license": "MIT",
   "pushed_at": "2026-11-27",
   "stars": 46860
+ },
+ "gildas-lormeau/SingleFile": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:18:37+00:00",
+  "language": "JavaScript",
+  "license": "AGPL-3.0",
+  "pushed_at": "2026-11-28",
+  "stars": 23018
+ },
+ "hiroi-sora/Umi-OCR": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:18:37+00:00",
+  "language": "Python",
+  "license": "MIT",
+  "pushed_at": "2025-11-20",
+  "stars": 49055
  },
  "lively-community/lively": {
   "archived": false,
@@ -62,5 +102,13 @@
   "license": "MIT",
   "pushed_at": "2026-11-28",
   "stars": 141498
+ },
+ "mulaRahul/keyviz": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:18:37+00:00",
+  "language": "TypeScript",
+  "license": "GPL-3.0",
+  "pushed_at": "2026-11-27",
+  "stars": 9809
  }
 }
