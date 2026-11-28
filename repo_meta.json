@@ -39,6 +39,14 @@
   "pushed_at": "2026-11-27",
   "stars": 16114
  },
+ "ManimCommunity/manim": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:33:18+00:00",
+  "language": "Python",
+  "license": "MIT",
+  "pushed_at": "2026-11-28",
+  "stars": 43030
+ },
  "OpenAPITools/openapi-generator": {
   "archived": false,
   "fetched_at": "2026-11-28T11:24:06+00:00",
@@ -207,6 +215,14 @@
   "pushed_at": "2026-11-28",
   "stars": 120314
  },
+ "juliangarnier/anime": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:33:18+00:00",
+  "language": "JavaScript",
+  "license": "MIT",
+  "pushed_at": "2026-11-03",
+  "stars": 75194
+ },
  "krahets/hello-algo": {
   "archived": false,
   "fetched_at": "2026-11-28T11:25:41+00:00",
@@ -254,6 +270,22 @@
   "license": "MIT",
   "pushed_at": "2026-11-17",
   "stars": 81137
+ },
+ "motiondivision/motion": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:33:18+00:00",
+  "language": "TypeScript",
+  "license": "MIT",
+  "pushed_at": "2026-11-26",
+  "stars": 35710
+ },
+ "mrdoob/three.js": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:33:18+00:00",
+  "language": "JavaScript",
+  "license": "MIT",
+  "pushed_at": "2026-11-28",
+  "stars": 119623
  },
  "mulaRahul/keyviz": {
   "archived": false,
@@ -318,6 +350,14 @@
   "license": "MPL-2.0",
   "pushed_at": "2026-11-28",
   "stars": 62858
+ },
+ "remotion-dev/remotion": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:33:18+00:00",
+  "language": "TypeScript",
+  "license": null,
+  "pushed_at": "2026-11-28",
+  "stars": 76302
  },
  "ripienaar/free-for-dev": {
   "archived": false,
