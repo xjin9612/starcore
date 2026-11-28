@@ -281,11 +281,16 @@ def test_search_ranking(page: Page, base_url: str) -> None:
                 item["title"] = "OpenSRE API"
             elif item["repo"] == "jingyaogong/minimind":
                 item["summary"] += "，附 API"
-            elif item["repo"] == "obra/superpowers":
+        return data
+
+    def body(data: Any) -> Any:
+        for item in data["items"]:
+            if item["repo"] == "obra/superpowers":
                 item["text"] += " API"
         return data
 
     patch_json(page, "articles", rank)
+    patch_json(page, "search", body)
     goto(page, base_url)
     page.click("#q")
     page.keyboard.type("api")
@@ -304,6 +309,34 @@ def test_search_ranking(page: Page, base_url: str) -> None:
         "CLI-Anything",
         "OpenSRE API",
     ]
+
+
+def test_search_text_loads_on_first_search(page: Page, base_url: str) -> None:
+    requested: list[str] = []
+    page.on("request", lambda r: requested.append(r.url))
+    goto(page, base_url)
+    assert not any(u.endswith("/data/search.json") for u in requested), "列表頁不讀內文"
+    page.click("#q")
+    page.keyboard.type("playwright")
+    expect(page.locator(".dd-item")).to_have_count(1)
+    assert sum(u.endswith("/data/search.json") for u in requested) == 1
+
+
+def test_search_retry_after_search_text_failure(
+    page: Page, base_url: str, trackers: dict[Page, Tracker]
+) -> None:
+    page.route("**/data/search.json", lambda route: route.abort())
+    goto(page, base_url)
+    expect_cards(page, 10)
+    page.click("#q")
+    page.keyboard.type("playwright")
+    expect(page.locator(".dd-empty span")).to_have_text("文章索引讀取失敗")
+    page.unroute("**/data/search.json")
+    page.click("#qRetry")
+    expect(page.locator(".dd-item")).to_have_count(1)
+    assert dd_names(page) == ["Firecrawl"]
+    trackers[page].errors.clear()
+    trackers[page].failed.clear()
 
 
 def test_search_shows_first_results_only(page: Page, base_url: str) -> None:

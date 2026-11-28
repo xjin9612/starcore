@@ -341,7 +341,10 @@ def test_site_data_files(tmp_path: Path, vocab: Vocab) -> None:
     items = read(tmp_path / "out/articles.json")["items"]
     assert [i["repo"] for i in items] == ["o/demo", "o/older"]
     assert [(i["in_starstrata"], i["trending"]) for i in items] == [(False, True), (True, False)]
-    assert items[0]["text"].startswith("📌 項目簡介 <script>alert(1)</script> 與 外部連結")
+    assert all("text" not in i for i in items), "內文只放在 search.json"
+    search = read(tmp_path / "out/search.json")["items"]
+    assert [i["repo"] for i in search] == ["o/demo", "o/older"]
+    assert search[0]["text"].startswith("📌 項目簡介 <script>alert(1)</script> 與 外部連結")
     assert read(tmp_path / "out/meta.json") == {
         "count": 2,
         "ratings": {"must": 1, "rec": 1, "ref": 0, "watch": 0},

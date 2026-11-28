@@ -41,7 +41,7 @@ def write_json(path: Path, obj: Any) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def _item(a: Article, meta: Mapping[str, Any], text: str, data: SiteData) -> dict[str, Any]:
+def _item(a: Article, meta: Mapping[str, Any], data: SiteData) -> dict[str, Any]:
     return {
         "repo": a.repo,
         "title": a.title,
@@ -55,7 +55,6 @@ def _item(a: Article, meta: Mapping[str, Any], text: str, data: SiteData) -> dic
         "repo_meta": dict(meta),
         "in_starstrata": a.repo.lower() in data.tracked,
         "trending": a.repo.lower() in data.trending,
-        "text": text,
     }
 
 
@@ -64,14 +63,17 @@ def write_data(out: Path, data: SiteData) -> None:
     articles = sorted(data.articles, key=lambda a: a.repo.lower())
     articles.sort(key=lambda a: a.discovered, reverse=True)
     items = []
+    search = []
     for a in articles:
         body, toc = render_body(a.body)
         meta = data.repo_meta.get(a.repo) or {"missing": True}
-        items.append(_item(a, meta, plain_text(body), data))
+        items.append(_item(a, meta, data))
+        search.append({"repo": a.repo, "text": plain_text(body)})
         owner, name = a.repo.split("/")
         doc = {"repo": a.repo, "html": body, "toc": [{"id": t.id, "text": t.text} for t in toc]}
         write_json(out / "articles" / owner / f"{name}.json", doc)
     write_json(out / "articles.json", {"items": items})
+    write_json(out / "search.json", {"items": search})
 
     counts = Counter(t for a in articles for t in a.tags)
     v = data.vocab

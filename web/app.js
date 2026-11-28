@@ -683,16 +683,20 @@ $('#themeBtn').addEventListener('click', () => {
 });
 
 /* =====================================================================
- * 搜尋：比對標題、repo、摘要、標籤與內文；文章數量少，直接用 articles.json
+ * 搜尋：比對標題、repo、摘要、標籤與內文；內文在 search.json，第一次搜尋時才下載
  * ===================================================================== */
 const q = $('#q'), panel = $('#qPanel'), listEl = $('#qList'), foot = $('#qFoot');
 let idxState = 'idle', idxRows = null, results = [], active = -1;
 function loadIndex() {
   if (idxState === 'loading' || idxState === 'ready') return;
   idxState = 'loading';
-  Promise.all([getData('articles'), getData('tags')]).then(([d, tags]) => {
+  Promise.all([getData('articles'), getData('tags'), getData('search')]).then(([d, tags, s]) => {
     setVocab(tags);
-    idxRows = d.items.map(a => ({ a, title: a.title.toLowerCase(), repo: a.repo.toLowerCase(), sum: a.summary.toLowerCase(), text: (a.text || '').toLowerCase() }));
+    const body = new Map(s.items.map(x => [x.repo, x.text]));
+    idxRows = d.items.map(a => {
+      const raw = body.get(a.repo) || '';
+      return { a, raw, title: a.title.toLowerCase(), repo: a.repo.toLowerCase(), sum: a.summary.toLowerCase(), text: raw.toLowerCase() };
+    });
     idxState = 'ready';
     if (q.value.trim()) updateSearch();
   }, () => { idxState = 'error'; if (q.value.trim()) updateSearch(); });
@@ -730,7 +734,7 @@ function updateSearch() {
     else if (r.title.includes(term) || r.repo.includes(term)) score = 1;
     else if (r.a.tags.includes(term)) { score = 2; snip = '#' + esc(term); }
     else if (r.sum.includes(term)) { score = 3; snip = snippet(r.a.summary, term); }
-    else if (term.length >= 2 && r.text.includes(term)) { score = 4; snip = snippet(r.a.text, term); }
+    else if (term.length >= 2 && r.text.includes(term)) { score = 4; snip = snippet(r.raw, term); }
     if (score >= 0) scored.push({ r, score, snip });
   }
   scored.sort((x, y) => x.score - y.score || (VOCAB.rating[x.r.a.rating]?.rank ?? 9) - (VOCAB.rating[y.r.a.rating]?.rank ?? 9) || y.r.a.discovered.localeCompare(x.r.a.discovered));

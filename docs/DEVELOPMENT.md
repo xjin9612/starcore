@@ -139,7 +139,7 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 |---|---|---|
 | 推薦程度、來源、標籤 | `tags.toml` | skill 的三段（`tools/sync_skill.py`）、文章驗證、`data/tags.json` |
 | 文章格式 | `skills/starcore-article/SKILL.md` | 建置時的欄位驗證規則與它一致 |
-| 文章內容 | `articles/` | `data/articles.json`、`data/articles/<owner>/<name>.json` |
+| 文章內容 | `articles/` | `data/articles.json`、`data/search.json`、`data/articles/<owner>/<name>.json` |
 
 - skill 裡 `<!-- sync:start X -->` 到 `<!-- sync:end X -->` 之間的內容由 `tools/sync_skill.py` 產生，不手改。CI 執行 `sync_skill.py --check`，不一致時失敗。
 - skill 改了之後，從 repo 下載 SKILL.md 上傳到 claude.ai 更新。claude.ai 上的副本不手改。
@@ -240,10 +240,11 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 |---|---|
 | `data/meta.json` | `count`、`ratings`（各推薦程度的篇數）、`archived`（repo 已封存的篇數）、`latest`（最新的 `discovered`）、`repo_meta_at`（文章的 repo 資訊最後抓取時間）、`generated_at`、`locale`、`timezone`、`starstrata_url`（沒有設定時為 `null`） |
 | `data/tags.json` | `ratings[]`（`key, label, label_en, desc, desc_en`）、`sources[]`（`key, label, label_en`）、`categories[]`（`key, label, label_en, required, tags[]`；`tags[]` 是 `tag, desc, desc_en, count`） |
-| `data/articles.json` | `items[]`，依 `discovered` 新到舊，同一天依 repo 名稱：`repo, title, summary, discovered, homepage, tags, rating（代碼）, source（代碼）, source_url, repo_meta, in_starstrata, trending, text` |
+| `data/articles.json` | `items[]`，依 `discovered` 新到舊，同一天依 repo 名稱：`repo, title, summary, discovered, homepage, tags, rating（代碼）, source（代碼）, source_url, repo_meta, in_starstrata, trending` |
+| `data/search.json` | `items[]`，順序同 `articles.json`：`repo, text` |
 | `data/articles/<owner>/<name>.json` | `{ repo, html, toc }` |
 
-- `text` 是內文的純文字（前 4,000 字），給搜尋用。搜尋直接用 `articles.json`，不另外做索引。
+- `text` 是內文的純文字（前 4,000 字），給搜尋用。列表頁只讀 `articles.json`；第一次使用搜尋時才讀 `search.json`，不另外做索引。
 - `rating`、`source` 輸出代碼（`must`、`rec`、`ref`、`watch`；`community`、`starstrata`、`other`），文字由 `tags.json` 依介面語言選用。
 
 ## 通知
