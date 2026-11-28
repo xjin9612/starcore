@@ -491,3 +491,23 @@ def test_content_width_is_capped_and_centered(
         box = page.locator(sel).bounding_box()
         assert box is not None and box["width"] == 1680, f"{sel} 最寬 1680px"
         assert abs(box["x"] - (view - box["x"] - box["width"])) <= 1, f"{sel} 置中"
+
+
+@pytest.mark.parametrize("width", [360, 390])
+@pytest.mark.parametrize("site", ["zh", "en"])
+def test_segmented_buttons_are_fully_visible_on_phones(
+    open_page: OpenPage, server_url: str, site: str, width: int
+) -> None:
+    page = open_page(width, 800)
+    goto(page, f"{server_url}{site}/#/")
+    for seg in page.locator("#filters .seg").all():
+        box = seg.bounding_box()
+        assert box is not None
+        assert seg.evaluate("e => e.scrollWidth <= e.clientWidth"), "按鈕列不需要橫向捲動"
+        for button in seg.locator("button").all():
+            b = button.bounding_box()
+            assert (
+                b is not None
+                and b["x"] >= box["x"]
+                and b["x"] + b["width"] <= box["x"] + box["width"] + 0.5
+            ), f"{button.inner_text()} 完整顯示"

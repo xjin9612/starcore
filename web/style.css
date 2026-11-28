@@ -339,7 +339,12 @@ a.tag { display: inline-block; text-decoration: none; }
   /* 單行，子項的寬度才會以容器為準，.seg 的 max-width: 100% 才能生效 */
   .filters { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
   .f-group { flex-wrap: wrap; }
-  .f-group .seg { max-width: 100%; overflow-x: auto; }
+  /* 按鈕放不下時換行，每個按鈕都直接看得到；1px 間距透出外框色當作分隔線 */
+  .f-group .seg { display: flex; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; max-width: 100%; gap: 1px; background: var(--control-border); }
+  .f-group .seg button { flex: 1 1 auto; }
+  .f-group .seg button + button { border-left: 0; }
+  .f-group .seg button:not([aria-pressed="true"]) { background: var(--bg); }
+  .f-group .seg button:not([aria-pressed="true"]):hover { background: var(--accent-soft); }
   .f-right { margin-left: 0; flex-wrap: wrap; }
   .tp-cat { grid-template-columns: 1fr; gap: 6px; }
   .grid { grid-template-columns: 1fr; gap: 12px; }
