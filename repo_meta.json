@@ -63,6 +63,14 @@
   "pushed_at": "2026-11-28",
   "stars": 145999
  },
+ "Snailclimb/JavaGuide": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:25:41+00:00",
+  "language": "JavaScript",
+  "license": "Apache-2.0",
+  "pushed_at": "2026-11-27",
+  "stars": 159698
+ },
  "YunaiV/ruoyi-vue-pro": {
   "archived": false,
   "fetched_at": "2026-11-28T11:24:06+00:00",
@@ -87,6 +95,14 @@
   "pushed_at": "2026-11-28",
   "stars": 27090
  },
+ "codecrafters-io/build-your-own-x": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:25:41+00:00",
+  "language": "Markdown",
+  "license": null,
+  "pushed_at": "2026-11-19",
+  "stars": 566106
+ },
  "donutbrowser/donutbrowser": {
   "archived": false,
   "fetched_at": "2026-11-28T11:18:37+00:00",
@@ -110,6 +126,14 @@
   "license": "MIT",
   "pushed_at": "2026-11-27",
   "stars": 46860
+ },
+ "freeCodeCamp/freeCodeCamp": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:25:41+00:00",
+  "language": "TypeScript",
+  "license": "BSD-3-Clause",
+  "pushed_at": "2026-11-27",
+  "stars": 459689
  },
  "gastownhall/beads": {
   "archived": false,
@@ -166,6 +190,14 @@
   "license": "AGPL-3.0",
   "pushed_at": "2026-11-28",
   "stars": 120314
+ },
+ "krahets/hello-algo": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:25:41+00:00",
+  "language": "Python",
+  "license": null,
+  "pushed_at": "2026-11-27",
+  "stars": 132798
  },
  "lively-community/lively": {
   "archived": false,
@@ -231,6 +263,14 @@
   "pushed_at": "2026-11-27",
   "stars": 155368
  },
+ "nilbuild/developer-roadmap": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:25:41+00:00",
+  "language": "TypeScript",
+  "license": null,
+  "pushed_at": "2026-11-28",
+  "stars": 372925
+ },
  "ollama/ollama": {
   "archived": false,
   "fetched_at": "2026-11-28T11:22:24+00:00",
@@ -246,6 +286,14 @@
   "license": "MPL-2.0",
   "pushed_at": "2026-11-28",
   "stars": 62858
+ },
+ "ripienaar/free-for-dev": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:25:41+00:00",
+  "language": "HTML",
+  "license": null,
+  "pushed_at": "2026-11-28",
+  "stars": 144045
  },
  "rybbit-io/rybbit": {
   "archived": false,
