@@ -1,4 +1,12 @@
 {
+ "Billionmail/BillionMail": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:20:47+00:00",
+  "language": "Go",
+  "license": "AGPL-3.0",
+  "pushed_at": "2026-06-11",
+  "stars": 16490
+ },
  "Devolutions/UniGetUI": {
   "archived": false,
   "fetched_at": "2026-11-28T11:16:34+00:00",
@@ -71,6 +79,14 @@
   "pushed_at": "2026-11-28",
   "stars": 23018
  },
+ "haiwen/seafile": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:20:47+00:00",
+  "language": "C",
+  "license": null,
+  "pushed_at": "2026-11-25",
+  "stars": 15506
+ },
  "hiroi-sora/Umi-OCR": {
   "archived": false,
   "fetched_at": "2026-11-28T11:18:37+00:00",
@@ -78,6 +94,22 @@
   "license": "MIT",
   "pushed_at": "2025-11-20",
   "stars": 49055
+ },
+ "iib0011/omni-tools": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:20:47+00:00",
+  "language": "TypeScript",
+  "license": "MIT",
+  "pushed_at": "2026-10-24",
+  "stars": 10813
+ },
+ "immich-app/immich": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:20:47+00:00",
+  "language": "TypeScript",
+  "license": "AGPL-3.0",
+  "pushed_at": "2026-11-28",
+  "stars": 120314
  },
  "lively-community/lively": {
   "archived": false,
@@ -110,5 +142,29 @@
   "license": "GPL-3.0",
   "pushed_at": "2026-11-27",
   "stars": 9809
+ },
+ "netbirdio/netbird": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:20:47+00:00",
+  "language": "Go",
+  "license": null,
+  "pushed_at": "2026-11-28",
+  "stars": 31340
+ },
+ "penpot/penpot": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:20:47+00:00",
+  "language": "Clojure",
+  "license": "MPL-2.0",
+  "pushed_at": "2026-11-28",
+  "stars": 62858
+ },
+ "rybbit-io/rybbit": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:20:47+00:00",
+  "language": "TypeScript",
+  "license": "AGPL-3.0",
+  "pushed_at": "2026-11-28",
+  "stars": 13369
  }
 }
