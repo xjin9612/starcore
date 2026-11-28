@@ -303,11 +303,16 @@ a.tag { display: inline-block; text-decoration: none; }
 /* ===== 頁尾 ===== */
 .foot { border-top: 1px solid var(--border); }
 .foot-in { max-width: var(--content-max); margin: 0 auto; padding: 16px var(--page-pad); display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; color: var(--muted); font-size: 14px; }
-.foot-in p { margin: 0; }
-.foot-links { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; min-width: 0; }
-.foot-link { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
-.gh-link { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; font-weight: 600; }
-.gh-link:hover { border-color: var(--accent); background: var(--accent-soft); }
+.family { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.fam-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.fam-name img { flex: none; border-radius: 6px; }
+.fam-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+/* 目前這站不是連結，用主色框與淺底標出 */
+.fam-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); text-decoration: none; white-space: nowrap; }
+.fam-btn img, .fam-btn .icon { flex: none; border-radius: 4px; }
+.fam-btn b { color: var(--ink); font-weight: 600; }
+a.fam-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.fam-btn.is-current { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 
 /* ===== 響應式 ===== */
 @media (min-width: 721px) {
@@ -327,6 +332,9 @@ a.tag { display: inline-block; text-decoration: none; }
   .a-side { position: static; margin-top: 20px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
 }
 @media (max-width: 720px) {
+  /* 頁尾：家族導覽與原始碼連結改成上下排列、靠左，按鈕放不下時換行 */
+  .foot-in { flex-direction: column; align-items: flex-start; }
+  .family { flex-direction: column; align-items: flex-start; }
   .hdr-in { flex-wrap: wrap; gap: 10px; padding-top: 10px; padding-bottom: 12px; }
   .brand { font-size: 18px; }
   .hdr-date { margin-left: auto; border: 0; padding: 0; }
@@ -358,6 +366,6 @@ a.tag { display: inline-block; text-decoration: none; }
   .a-side { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .card, .tag, .tchip, .seg button, .tab, .btn, .gh-link, .tag-card { transition: border-color .12s, background-color .12s, color .12s; }
+  .card, .tag, .tchip, .seg button, .tab, .btn, .tag-card { transition: border-color .12s, background-color .12s, color .12s; }
 }
 .no-transition *, .no-transition *::before, .no-transition *::after { transition: none !important; }

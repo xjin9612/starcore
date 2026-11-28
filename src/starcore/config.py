@@ -29,6 +29,8 @@ class Config:
     """結尾一定是 /；空字串表示沒有設定。"""
     starstrata_url: str
     """結尾一定是 /；空字串表示不讀取 starstrata。"""
+    starfault_url: str = ""
+    """結尾一定是 /；空字串表示頁尾不列 starfault。"""
 
 
 class _Section:
@@ -75,7 +77,7 @@ class _Section:
 
 
 def parse_config(data: dict[str, Any]) -> Config:
-    unknown = sorted(set(data) - {"site", "starstrata"})
+    unknown = sorted(set(data) - {"site", "starstrata", "starfault"})
     if unknown:
         raise ConfigError(f"未知的區段 {', '.join(unknown)}")
     site = _Section(data, "site")
@@ -92,7 +94,10 @@ def parse_config(data: dict[str, Any]) -> Config:
     starstrata = _Section(data, "starstrata")
     starstrata_url = starstrata.get_url("url")
     starstrata.finish()
-    return Config(locale, timezone, site_url, starstrata_url)
+    starfault = _Section(data, "starfault")
+    starfault_url = starfault.get_url("url")
+    starfault.finish()
+    return Config(locale, timezone, site_url, starstrata_url, starfault_url)
 
 
 def load_config(path: Path) -> Config:

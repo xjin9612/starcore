@@ -113,8 +113,10 @@ window.I18N = {
     'live.loading': '載入中',
     'live.loaded': '已載入',
     'live.failed': '資料讀取失敗',
-    'foot.note': 'GitHub 項目評測與收藏；repo 資訊每日更新。',
-    'foot.starstrata': 'starstrata：每日 GitHub 趨勢',
+    'foot.family': '地層觀測站',
+    'foot.starstrata': '每日趨勢',
+    'foot.starcore': '項目收藏',
+    'foot.starfault': 'CVE 警示',
     'foot.github': '（GitHub，另開分頁）'
   },
   en: {
@@ -227,8 +229,10 @@ window.I18N = {
     'live.loading': 'Loading',
     'live.loaded': 'Loaded',
     'live.failed': "Couldn't load the data",
-    'foot.note': 'GitHub project reviews and picks; repo data is refreshed daily.',
-    'foot.starstrata': 'starstrata: daily GitHub trends',
+    'foot.family': 'Strata Observatory',
+    'foot.starstrata': 'daily trends',
+    'foot.starcore': 'project picks',
+    'foot.starfault': 'CVE alerts',
     'foot.github': ' (GitHub, opens in a new tab)'
   }
 };

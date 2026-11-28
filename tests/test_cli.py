@@ -408,6 +408,5 @@ def test_site_without_starstrata_url(repo: Path, fake_starstrata: FakeStarstrata
     assert main(["site"]) == 0
     assert fake_starstrata.urls == []
     assert read(repo / "_site/data/meta.json")["starstrata_url"] is None
-    assert "foot-link" not in (repo / "_site/index.html").read_text(encoding="utf-8").replace(
-        "foot-links", ""
-    )
+    html = (repo / "_site/index.html").read_text(encoding="utf-8")
+    assert "starstrata.example" not in html and "starfault.example" in html

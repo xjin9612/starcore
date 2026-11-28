@@ -31,7 +31,7 @@ starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一
 
 1. Fork 這個 repo 並保持公開。Actions 分頁要求啟用 workflow 時，選擇啟用。
 2. 刪除 `articles/` 裡的文章（原作者的評測），並把 `repo_meta.json` 清成 `{}`。
-3. 在 `config.toml` 把 `site.url` 設成 `https://<你的帳號>.github.io/<repo>/`；設成 `""` 時 Telegram 訊息不附文章連結，分享標籤也不附網址與圖片。`site.locale` 設成 `en` 可改用英文介面。`starstrata.url` 設成要讀取的 starstrata 網站，設成 `""` 則不讀取。頁尾的 GitHub 專案連結會自動填入。
+3. 在 `config.toml` 把 `site.url` 設成 `https://<你的帳號>.github.io/<repo>/`；設成 `""` 時 Telegram 訊息不附文章連結，分享標籤也不附網址與圖片。`site.locale` 設成 `en` 可改用英文介面。`starstrata.url` 設成要讀取的 starstrata 網站，設成 `""` 則不讀取，頁尾也不列出。`starfault.url` 是頁尾家族連結用的 starfault 網站，設成 `""` 則不列出。頁尾的 GitHub 專案連結會自動填入。
 4. 在 Settings → Pages → Build and deployment，把 Source 設成 **GitHub Actions**。
 5. `Site` workflow 會以 `github-actions[bot]` 把 `repo_meta.json` commit 到 `main`。若 `main` 有 ruleset 保護，要允許這個 push，例如不要求它走 pull request。
 6. 選用：設定 [Telegram](#telegram)。
@@ -66,7 +66,8 @@ starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一
 | `site.locale` | 介面語言：`zh-TW` 或 `en` |
 | `site.timezone` | 網站顯示時間用的時區 |
 | `site.url` | 分享標籤與 Telegram 連結用的網站網址 |
-| `starstrata.url` | 讀取追蹤與 Trending 資料的 starstrata 網站 |
+| `starstrata.url` | 讀取追蹤與 Trending 資料的 starstrata 網站，也用在頁尾的家族連結 |
+| `starfault.url` | 頁尾家族連結的 starfault 網站 |
 
 執行時間是 `.github/workflows/site.yml` 的 `cron` 那一行。
 

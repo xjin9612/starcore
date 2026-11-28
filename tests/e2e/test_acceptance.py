@@ -538,7 +538,7 @@ def test_theme_is_applied_before_first_paint(page: Page, base_url: str) -> None:
 def test_english_labels(page: Page, base_url_en: str) -> None:
     goto(page, base_url_en)
     expect(page.locator('[data-rating="must"]')).to_have_text("Must-have")
-    expect(page.locator(".gh-link")).to_have_attribute("href", f"https://github.com/{GITHUB_REPO}")
+    expect(page.locator(".foot-src")).to_have_attribute("href", f"https://github.com/{GITHUB_REPO}")
     goto(page, base_url_en + "#/a/nginx/nginx")
     expect(page).to_have_title("NGINX · starcore")
     expect(page.locator("html")).to_have_attribute("lang", "en")

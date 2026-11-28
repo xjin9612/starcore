@@ -16,9 +16,11 @@ from starcore.config import Config
 META_MARK = "<!-- site:meta -->"
 REPO_START, REPO_END = "<!-- site:repo-link -->", "<!-- /site:repo-link -->"
 STARSTRATA_START, STARSTRATA_END = "<!-- site:starstrata-link -->", "<!-- /site:starstrata-link -->"
+STARFAULT_START, STARFAULT_END = "<!-- site:starfault-link -->", "<!-- /site:starfault-link -->"
 REPO_URL_TOKEN = "__REPO_URL__"
 REPO_NAME_TOKEN = "__REPO_NAME__"
 STARSTRATA_URL_TOKEN = "__STARSTRATA_URL__"
+STARFAULT_URL_TOKEN = "__STARFAULT_URL__"
 SOCIAL_PREVIEW = "social-preview.png"
 
 HTML_LANG = {"zh-TW": "zh-Hant", "en": "en"}
@@ -85,7 +87,10 @@ def _fill_block(text: str, start: str, end: str, values: Mapping[str, str] | Non
 
 
 def fill_index(text: str, cfg: Config, repo: str | None) -> str:
-    """repo 為 None 時移除頁尾的 GitHub 連結；starstrata 網址是空字串時移除 starstrata 連結。"""
+    """repo 為 None 時移除頁尾的 GitHub 連結。
+
+    starstrata、starfault 網址是空字串時移除頁尾對應的家族連結。
+    """
     text = re.sub(r"<html lang=\"[^\"]*\"", f'<html lang="{HTML_LANG[cfg.locale]}"', text, count=1)
     text = text.replace(META_MARK, _meta_tags(cfg), 1)
     repo_values = (
@@ -95,4 +100,6 @@ def fill_index(text: str, cfg: Config, repo: str | None) -> str:
     )
     text = _fill_block(text, REPO_START, REPO_END, repo_values)
     starstrata = {STARSTRATA_URL_TOKEN: cfg.starstrata_url} if cfg.starstrata_url else None
-    return _fill_block(text, STARSTRATA_START, STARSTRATA_END, starstrata)
+    text = _fill_block(text, STARSTRATA_START, STARSTRATA_END, starstrata)
+    starfault = {STARFAULT_URL_TOKEN: cfg.starfault_url} if cfg.starfault_url else None
+    return _fill_block(text, STARFAULT_START, STARFAULT_END, starfault)

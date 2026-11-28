@@ -7,7 +7,6 @@ zh/、en/、empty-zh/、empty-en/。
 from __future__ import annotations
 
 import os
-import re
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -23,12 +22,11 @@ import pytest
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 from starcore.cli import main
+from tests.support import write_config
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 GITHUB_REPO = "me/starcore"
-SITE_URL = "https://me.example/starcore/"
-STARSTRATA_URL = "https://starstrata.example/"
 # 瀏覽器時鐘固定在示意資料的隔天，「近 30 天新增」不會因日子過去而改變。
 NOW = datetime.fromisoformat("2026-11-25T12:00:00+08:00")
 # 瀏覽器時區固定，「近 30 天新增」的本地日期不受執行環境影響。
@@ -36,26 +34,12 @@ TIMEZONE = "Asia/Taipei"
 SITES = ("zh", "en", "empty-zh", "empty-en")
 
 
-def _config(locale: str) -> str:
-    """repo 的 config.toml 換上測試用的網址與介面語言，不受 fork 的設定影響。"""
-    text = (REPO_ROOT / "config.toml").read_text(encoding="utf-8")
-    text, n = re.subn(r"(?m)^locale = .*$", f'locale = "{locale}"', text)
-    assert n == 1
-    text, n = re.subn(r'(?m)^url = "https://[^"]*starcore[^"]*"$', f'url = "{SITE_URL}"', text)
-    assert n == 1
-    text, n = re.subn(
-        r'(?m)^url = "https://[^"]*starstrata[^"]*"$', f'url = "{STARSTRATA_URL}"', text
-    )
-    assert n == 1
-    return text
-
-
 def _build(work: Path, name: str, out: Path) -> None:
     locale = "en" if name.endswith("en") else "zh-TW"
     articles = work / "no-articles" if name.startswith("empty") else FIXTURES / "articles"
     articles.mkdir(exist_ok=True)
     config = work / f"config-{name}.toml"
-    config.write_text(_config(locale), encoding="utf-8")
+    write_config(config, locale=locale)
     strata = FIXTURES / "starstrata"
     with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": GITHUB_REPO}):
         code = main(

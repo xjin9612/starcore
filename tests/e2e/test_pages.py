@@ -13,7 +13,6 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.conftest import (
-    STARSTRATA_URL,
     OpenPage,
     Tracker,
     cards,
@@ -25,6 +24,7 @@ from tests.e2e.conftest import (
     loaded,
     patch_json,
 )
+from tests.support import STARFAULT_URL, STARSTRATA_URL
 
 pytestmark = pytest.mark.e2e
 
@@ -680,3 +680,56 @@ def test_short_lists_have_no_more_section(page: Page, base_url: str) -> None:
     goto(page, base_url)
     expect_cards(page, 10)
     expect(page.locator("#listMore")).to_have_count(0)
+
+
+# ---------------------------------------------------------------- 頁尾
+
+
+@pytest.mark.parametrize(
+    ("site", "texts"),
+    [
+        (
+            "zh",
+            [
+                "starstrata 每日趨勢（另開分頁）",
+                "starcore 項目收藏",
+                "starfault CVE 警示（另開分頁）",
+            ],
+        ),
+        (
+            "en",
+            [
+                "starstrata daily trends (opens in a new tab)",
+                "starcore project picks",
+                "starfault CVE alerts (opens in a new tab)",
+            ],
+        ),
+    ],
+)
+def test_footer_lists_the_family_and_the_source(
+    page: Page, server_url: str, site: str, texts: list[str]
+) -> None:
+    goto(page, f"{server_url}{site}/#/")
+    items = page.locator(".fam-links li")
+    expect(items).to_have_text(texts)
+    current = page.locator(".fam-links [aria-current='page']")
+    expect(current).to_have_count(1)
+    expect(current).to_contain_text("starcore")
+    links = page.locator(".fam-links a")
+    expect(links).to_have_count(2)
+    assert [links.nth(i).get_attribute("href") for i in range(2)] == [STARSTRATA_URL, STARFAULT_URL]
+    assert [links.nth(i).get_attribute("target") for i in range(2)] == ["_blank", "_blank"]
+    expect(page.locator(".foot-src")).to_have_text(re.compile(r"me/starcore"))
+
+
+def test_footer_stacks_on_phones(open_page: OpenPage, server_url: str) -> None:
+    page = open_page(390, 800)
+    goto(page, f"{server_url}zh/#/")
+    ys = []
+    for i in range(3):
+        box = page.locator(".fam-links li").nth(i).bounding_box()
+        assert box is not None
+        ys.append(box["y"])
+    assert ys[0] < ys[1] < ys[2], "家族連結一行一站"
+    fam, src = page.locator(".family").bounding_box(), page.locator(".foot-src").bounding_box()
+    assert fam and src and src["y"] > fam["y"] + fam["height"] - 1, "原始碼連結在家族導覽下方"

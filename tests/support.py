@@ -6,6 +6,7 @@ from pathlib import Path
 
 SITE_URL = "https://me.example/starcore/"
 STARSTRATA_URL = "https://starstrata.example/"
+STARFAULT_URL = "https://starfault.example/"
 
 
 def write_config(
@@ -14,9 +15,10 @@ def write_config(
     locale: str = "zh-TW",
     site_url: str = SITE_URL,
     starstrata_url: str = STARSTRATA_URL,
+    starfault_url: str = STARFAULT_URL,
 ) -> None:
     path.write_text(
         f'[site]\nlocale = "{locale}"\ntimezone = "Asia/Taipei"\nurl = "{site_url}"\n\n'
-        f'[starstrata]\nurl = "{starstrata_url}"\n',
+        f'[starstrata]\nurl = "{starstrata_url}"\n\n[starfault]\nurl = "{starfault_url}"\n',
         encoding="utf-8",
     )

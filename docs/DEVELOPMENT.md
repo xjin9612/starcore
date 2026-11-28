@@ -89,7 +89,8 @@ uv run python tools/sync_skill.py
 | `site.locale` | 介面語言，`zh-TW` 或 `en`。文章內容固定是繁中 |
 | `site.timezone` | 網站顯示時間用的 IANA 時區；`repo_meta.json` 的 `pushed_at` 日期也依此換算 |
 | `site.url` | 網站網址，用在分享標籤與 Telegram 訊息的文章連結；空字串表示不附 |
-| `starstrata.url` | starstrata 已發布網站的網址；空字串表示不讀取 |
+| `starstrata.url` | starstrata 已發布網站的網址，也用在頁尾的家族連結；空字串表示不讀取、不列出 |
+| `starfault.url` | starfault 網站的網址，只用在頁尾的家族連結；空字串表示不列出 |
 
 網址必須是 `https://` 開頭、有主機名稱，不可含空白、引號、`<`、`>`、`\`、`?`、`#`；讀取時補上結尾的 `/`。
 
@@ -229,7 +230,9 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - `<html lang>`：`site.locale` 為 `zh-TW` 時填 `zh-Hant`，`en` 時填 `en`。
 - `<!-- site:meta -->`：依 `site.locale` 的說明、Open Graph 與 Twitter card 標籤。`og:url`、`og:image` 用 `site.url` 組成絕對網址；`site.url` 是空字串時不輸出這兩個。
 - `<!-- site:repo-link -->` 到 `<!-- /site:repo-link -->`：頁尾的 GitHub 連結，`__REPO_URL__`、`__REPO_NAME__` 換成實際值。repo 依序取 `GITHUB_REPOSITORY` 環境變數與 git 的 `origin` remote；都取不到時移除整段。
-- `<!-- site:starstrata-link -->` 到 `<!-- /site:starstrata-link -->`：頁尾的 starstrata 連結，`__STARSTRATA_URL__` 換成 `starstrata.url`；空字串時移除整段。
+- `<!-- site:starstrata-link -->` 到 `<!-- /site:starstrata-link -->`、`<!-- site:starfault-link -->` 到 `<!-- /site:starfault-link -->`：頁尾家族導覽裡的 starstrata、starfault 連結，`__STARSTRATA_URL__`、`__STARFAULT_URL__` 換成 `starstrata.url`、`starfault.url`；空字串時移除整段。
+- 頁尾依 starbedrock README 的共通原則：左邊是「地層觀測站」與三站的按鈕，右邊是 GitHub 原始碼按鈕。按鈕有外框並附各站 icon；starcore 是目前這站，用主色框標出，不做連結。
+- `web/family/` 的 icon 複製自其他 repo，對方換 icon 時要重新複製：`starstrata.svg`、`starfault.svg` 來自各 repo 的 `assets/icon.svg`，`observatory.svg` 來自 starbedrock 的 `telegram/group-photo.svg`。
 
 ## 網站資料
 

@@ -11,7 +11,9 @@ from starcore.config import Config
 from starcore.site_page import detect_repo, fill_index
 
 ROOT = Path(__file__).resolve().parent.parent
-CFG = Config("en", "UTC", "https://me.example/site/", "https://s.example/strata/")
+CFG = Config(
+    "en", "UTC", "https://me.example/site/", "https://s.example/strata/", "https://f.example/fault/"
+)
 
 
 def index() -> str:
@@ -25,13 +27,16 @@ def test_fill_index() -> None:
     assert '<meta property="og:image" content="https://me.example/site/social-preview.png">' in html
     assert 'content="starcore: GitHub projects worth keeping' in html
     assert 'href="https://github.com/me/site"' in html and "<span>me/site</span>" in html
-    assert 'href="https://s.example/strata/"' in html
+    assert 'href="https://s.example/strata/"' in html and 'href="https://f.example/fault/"' in html
+    assert '<span class="fam-btn is-current" aria-current="page">' in html
 
 
 def test_fill_index_without_urls_or_repo() -> None:
     html = fill_index(index(), Config("zh-TW", "UTC", "", ""), None)
     assert '<html lang="zh-Hant">' in html and "og:url" not in html and "og:image" not in html
-    assert "gh-link" not in html and 'foot-link"' not in html and "__" not in html
+    assert "family/starstrata.svg" not in html and "family/starfault.svg" not in html
+    assert "__" not in html
+    assert "fam-btn is-current" in html, "目前這站一律列出"
     assert "值得收藏的 GitHub 項目" in html
 
 

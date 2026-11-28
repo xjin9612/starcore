@@ -15,7 +15,7 @@ URL_ERROR = "site.url: 必須是空字串或 https:// 網址"
 
 def raw(**site: Any) -> dict[str, Any]:
     base = {"locale": "zh-TW", "timezone": "Asia/Taipei", "url": "https://me.example/starcore"}
-    return {"site": base | site, "starstrata": {"url": ""}}
+    return {"site": base | site, "starstrata": {"url": ""}, "starfault": {"url": ""}}
 
 
 def test_repo_config_is_valid() -> None:
@@ -49,6 +49,8 @@ def test_urls_get_trailing_slash_and_may_be_empty() -> None:
             "starstrata.url: 必須是空字串或 https:// 網址",
         ),
         (raw() | {"starstrata": {"url": "", "x": 1}}, "[starstrata]: 未知的設定 x"),
+        ({k: v for k, v in raw().items() if k != "starfault"}, "[starfault]: 缺少此區段"),
+        (raw() | {"starfault": {"url": "http://x"}}, "starfault.url: 必須是空字串或 https:// 網址"),
     ],
 )
 def test_invalid_config(data: dict[str, Any], message: str) -> None:
