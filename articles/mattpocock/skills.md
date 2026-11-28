@@ -4,7 +4,7 @@ summary: Matt Pocock 的 agent skills，把拷問需求、TDD、除錯、code re
 discovered: 2026-09-06
 repo: mattpocock/skills
 homepage: https://aihero.dev/skills
-tags: [multi-lang, ai, dev-tools, resources, stable]
+tags: [multi-lang, ai, dev-tools, resources]
 rating: 推薦
 source: 其他
 ---

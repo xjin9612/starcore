@@ -13,7 +13,7 @@ const RELATED_MAX = 3;         // 相關文章最多幾篇
 const PAGE_SIZE = 24;          // 列表一開始與每次載入更多時多顯示的篇數
 const AUTO_LOAD_MAX = PAGE_SIZE * 4; // 捲到底自動載入到這個篇數為止，之後只用按鈕，頁尾才捲得到
 const MAX_RESULTS = 8;         // 搜尋下拉最多幾筆
-const STATUS_TAGS = new Set(['stable', 'beta', 'experimental']); // 狀態標籤不拿來算「相關」
+const STATUS_TAGS = new Set(['beta', 'experimental']); // 狀態標籤不拿來算「相關」
 
 // 語言由產生器依 site.locale 寫入的 <html lang> 決定
 const LOCALE = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'zh-TW';

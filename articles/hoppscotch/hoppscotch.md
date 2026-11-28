@@ -4,7 +4,7 @@ summary: 開源的 API 開發與測試工具，有網頁版、桌面版與 CLI�
 discovered: 2026-08-10
 repo: hoppscotch/hoppscotch
 homepage: https://hoppscotch.io
-tags: [typescript, api, dev-tools, self-hosted, stable]
+tags: [typescript, api, dev-tools, self-hosted]
 rating: 推薦
 source: 其他
 ---

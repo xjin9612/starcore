@@ -4,7 +4,7 @@ summary: 開源的介面設計與原型平台，基於 SVG、CSS 等開放標準
 discovered: 2026-04-04
 repo: penpot/penpot
 homepage: https://penpot.app
-tags: [multi-lang, design, self-hosted, stable, production]
+tags: [multi-lang, design, self-hosted, production]
 rating: 推薦
 source: 其他
 ---

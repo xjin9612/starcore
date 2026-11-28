@@ -4,7 +4,7 @@ summary: 取代 Windows 系統匣音量控制，每個 App 獨立調整音量，
 discovered: 2026-05-01
 repo: File-New-Project/EarTrumpet
 homepage: https://eartrumpet.app
-tags: [csharp, desktop, stable, favorites]
+tags: [csharp, desktop, favorites]
 rating: 推薦
 source: 其他
 ---

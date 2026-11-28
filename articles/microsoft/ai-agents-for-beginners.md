@@ -3,7 +3,7 @@ title: AI Agents for Beginners
 summary: 微軟的免費 AI 代理入門課程，18 堂課從概念、設計模式到部署與安全，附 Python 範例與影片
 discovered: 2026-01-27
 repo: microsoft/ai-agents-for-beginners
-tags: [python, ai, learning, resources, stable]
+tags: [python, ai, learning, resources]
 rating: 推薦
 source: 其他
 ---

@@ -4,7 +4,7 @@ summary: 以 WireGuard 為基礎的點對點私有網路，集中管理存取控
 discovered: 2026-04-04
 repo: netbirdio/netbird
 homepage: https://netbird.io
-tags: [golang, security, devops, self-hosted, stable]
+tags: [golang, security, devops, self-hosted]
 rating: 推薦
 source: 其他
 ---

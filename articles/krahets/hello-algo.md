@@ -4,7 +4,7 @@ summary: 動畫圖解、程式碼可直接執行的資料結構與演算法入�
 discovered: 2026-03-15
 repo: krahets/hello-algo
 homepage: https://www.hello-algo.com
-tags: [multi-lang, learning, resources, stable, favorites]
+tags: [multi-lang, learning, resources, favorites]
 rating: 推薦
 source: 其他
 ---

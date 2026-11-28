@@ -4,7 +4,7 @@ summary: 微軟官方的 Windows 工具集，30 多種小工具涵蓋視窗管�
 discovered: 2026-06-06
 repo: microsoft/PowerToys
 homepage: https://learn.microsoft.com/windows/powertoys/
-tags: [csharp, dev-tools, desktop, stable, favorites]
+tags: [csharp, dev-tools, desktop, favorites]
 rating: 必備
 source: 其他
 ---

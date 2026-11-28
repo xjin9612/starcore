@@ -4,7 +4,7 @@ summary: 非營利的免費程式學習平台，瀏覽器內互動練習，完�
 discovered: 2026-04-06
 repo: freeCodeCamp/freeCodeCamp
 homepage: https://www.freecodecamp.org
-tags: [javascript, learning, resources, stable, favorites]
+tags: [javascript, learning, resources, favorites]
 rating: 推薦
 source: 其他
 ---

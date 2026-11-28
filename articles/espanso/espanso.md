@@ -4,7 +4,7 @@ summary: 以 Rust 開發的跨平台文字展開工具，用 YAML 設定縮寫�
 discovered: 2026-06-28
 repo: espanso/espanso
 homepage: https://espanso.org
-tags: [rust, cli-tools, desktop, automation, stable]
+tags: [rust, cli-tools, desktop, automation]
 rating: 推薦
 source: 其他
 ---

@@ -4,7 +4,7 @@ summary: 用 Zig 從零打造、專為 AI agent 與自動化設計的無頭瀏�
 discovered: 2026-09-06
 repo: lightpanda-io/browser
 homepage: https://lightpanda.io
-tags: [multi-lang, cli-tools, ai, automation, stable]
+tags: [multi-lang, cli-tools, ai, automation]
 rating: 推薦
 source: 其他
 ---

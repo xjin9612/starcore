@@ -27,7 +27,7 @@ summary: 一句話描述，60 字以內，顯示在列表卡片上
 discovered: 2026-11-25          # 發現日期，預設撰寫當天
 repo: owner/name
 homepage: https://example.com   # 官方網站，沒有就省略這一行
-tags: [react, ui-components, stable, production]
+tags: [react, ui-components, frontend, production]
 rating: 推薦                    # 見下方「推薦程度」
 source: 社群                    # 見下方「來源」
 source_url: https://…          # 來源網址，沒有就省略這一行
@@ -94,8 +94,9 @@ source_url: https://…          # 來源網址，沒有就省略這一行
 
 1. 每篇至少包含一個「程式語言 & 框架」標籤。
 2. 每篇 3 到 5 個標籤。
-3. 組合：技術類別 + 項目類型 + 狀態 + 其他（選填）。
-4. 「熱門」與「已封存」由網站自動判斷，不要寫進 tags。
+3. 組合：技術類別 + 項目類型 + 其他（選填）。
+4. 還不穩定時才加「專案狀態」標籤；穩定可用的項目不加。
+5. 「熱門」與「已封存」由網站自動判斷，不要寫進 tags。
 
 ### 程式語言 & 框架（至少選一個）
 
@@ -150,7 +151,6 @@ source_url: https://…          # 來源網址，沒有就省略這一行
 
 | 標籤 | 說明 |
 |---|---|
-| `stable` | 穩定可用 |
 | `beta` | 測試版本 |
 | `experimental` | 實驗性 |
 

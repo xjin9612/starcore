@@ -4,7 +4,7 @@ summary: Spring Boot 加 Vue 的中文後台管理框架，內建權限、多租
 discovered: 2026-04-16
 repo: YunaiV/ruoyi-vue-pro
 homepage: https://doc.iocoder.cn
-tags: [java, vue, fullstack, template, stable]
+tags: [java, vue, fullstack, template]
 rating: 可參考
 source: 其他
 ---

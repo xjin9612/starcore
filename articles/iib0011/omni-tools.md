@@ -4,7 +4,7 @@ summary: 自架的多功能網頁工具箱，圖片、影片、PDF、文字與�
 discovered: 2026-09-28
 repo: iib0011/omni-tools
 homepage: https://omnitools.app
-tags: [typescript, react, dev-tools, self-hosted, stable]
+tags: [typescript, react, dev-tools, self-hosted]
 rating: 推薦
 source: 其他
 ---

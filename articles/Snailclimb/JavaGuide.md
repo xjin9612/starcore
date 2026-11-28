@@ -4,7 +4,7 @@ summary: 簡體中文的 Java 後端面試與學習指南，涵蓋 Java、資料
 discovered: 2026-04-20
 repo: Snailclimb/JavaGuide
 homepage: https://javaguide.cn
-tags: [java, learning, resources, stable, favorites]
+tags: [java, learning, resources, favorites]
 rating: 推薦
 source: 其他
 ---

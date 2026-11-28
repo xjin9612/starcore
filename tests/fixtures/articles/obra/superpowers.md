@@ -3,7 +3,7 @@ title: superpowers
 summary: 讓 coding agent 照固定方法論開發的 skill 框架
 discovered: 2026-11-24
 repo: obra/superpowers
-tags: [multi-lang, dev-tools, ai, stable, favorites]
+tags: [multi-lang, dev-tools, ai, beta, favorites]
 rating: 必備
 source: starstrata
 source_url: https://xjin9612.github.io/starstrata/#/repo/obra/superpowers

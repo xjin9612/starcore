@@ -4,7 +4,7 @@ summary: 可自架的企業內訓平台，開源版提供影片課程、部門�
 discovered: 2026-10-16
 repo: PlayEdu/PlayEdu
 homepage: https://www.playeduos.com
-tags: [java, react, self-hosted, stable]
+tags: [java, react, self-hosted]
 rating: 可參考
 source: 其他
 ---

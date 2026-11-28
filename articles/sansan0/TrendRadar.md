@@ -4,7 +4,7 @@ summary: 聚合中國各大平台熱榜、RSS 與聯網搜尋，依關鍵字或 
 discovered: 2026-11-29
 repo: sansan0/TrendRadar
 homepage: https://trendradar.sandev.cc/zh/
-tags: [python, ai, automation, self-hosted, stable]
+tags: [python, ai, automation, self-hosted]
 rating: 可參考
 source: 其他
 ---

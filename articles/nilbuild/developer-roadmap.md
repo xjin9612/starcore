@@ -4,7 +4,7 @@ summary: roadmap.sh 的路線圖內容，提供前端、後端、DevOps、AI 等
 discovered: 2026-05-18
 repo: nilbuild/developer-roadmap
 homepage: https://roadmap.sh
-tags: [multi-lang, learning, resources, stable, favorites]
+tags: [multi-lang, learning, resources, favorites]
 rating: 推薦
 source: 其他
 ---

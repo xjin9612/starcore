@@ -3,7 +3,7 @@ title: yt-dlp
 summary: 命令列影音下載工具，支援上千個網站，可選格式、抓字幕、轉檔與標記 SponsorBlock 片段
 discovered: 2026-11-28
 repo: yt-dlp/yt-dlp
-tags: [python, cli-tools, automation, stable]
+tags: [python, cli-tools, automation]
 rating: 必備
 source: 社群
 ---

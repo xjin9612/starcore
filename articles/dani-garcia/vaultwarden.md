@@ -3,7 +3,7 @@ title: Vaultwarden
 summary: 以 Rust 寫成的非官方 Bitwarden 相容伺服器，資源需求低，個人、家庭與小團隊自架密碼庫的常見選擇
 discovered: 2026-11-28
 repo: dani-garcia/vaultwarden
-tags: [rust, security, self-hosted, stable, production]
+tags: [rust, security, self-hosted, production]
 rating: 推薦
 source: 社群
 ---

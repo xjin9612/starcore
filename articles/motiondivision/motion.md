@@ -4,7 +4,7 @@ summary: React、JavaScript 與 Vue 的動畫函式庫，前身是 Framer Motion
 discovered: 2026-11-28
 repo: motiondivision/motion
 homepage: https://motion.dev
-tags: [react, typescript, frontend, stable, production]
+tags: [react, typescript, frontend, production]
 rating: 必備
 source: 社群
 ---

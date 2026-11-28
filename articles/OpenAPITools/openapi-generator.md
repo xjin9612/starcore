@@ -4,7 +4,7 @@ summary: 依 OpenAPI 規格產生多種語言的 API 客戶端 SDK、伺服器 s
 discovered: 2026-03-02
 repo: OpenAPITools/openapi-generator
 homepage: https://openapi-generator.tech
-tags: [multi-lang, api, dev-tools, stable, production]
+tags: [multi-lang, api, dev-tools, production]
 rating: 必備
 source: 其他
 ---

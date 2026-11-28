@@ -4,7 +4,7 @@ summary: 輸入 GitHub repo 網址，由 AI 產生可點擊的架構圖，快速
 discovered: 2026-01-24
 repo: ahmedkhaleel2004/gitdiagram
 homepage: https://gitdiagram.com
-tags: [typescript, dev-tools, ai, stable]
+tags: [typescript, dev-tools, ai]
 rating: 可參考
 source: 其他
 ---

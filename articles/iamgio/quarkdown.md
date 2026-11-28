@@ -4,7 +4,7 @@ summary: 在 Markdown 裡加入函式與腳本的排版系統，一份原始碼�
 discovered: 2026-10-04
 repo: iamgio/quarkdown
 homepage: https://quarkdown.com
-tags: [java, cli-tools, stable]
+tags: [java, cli-tools, design]
 rating: 推薦
 source: 其他
 ---

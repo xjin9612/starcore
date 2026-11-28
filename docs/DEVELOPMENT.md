@@ -253,7 +253,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 ```
 新收藏：NGINX（必備）
 高效能的 web server、反向代理與負載平衡器
-#cpp #backend #devops #stable #production
+#cpp #backend #devops #production
 https://xjin9612.github.io/starcore/#/a/nginx/nginx
 ```
 
@@ -298,7 +298,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - 長清單依 starbedrock README 的共通原則分批顯示：一開始 24 篇；清單下方有「顯示更多（還有 N 篇）」按鈕，捲到接近按鈕時自動再接 24 篇，自動載入到 96 篇為止，之後只用按鈕，頁尾才捲得到。只附加新卡片、不重繪已顯示的卡片；載入後由 `aria-live` 念出已顯示篇數，按按鈕時焦點移到第一張新卡片。超過 24 篇才有這一區。改篩選或排序時從 24 篇重新開始，返回時還原已載入的篇數；沒有 `IntersectionObserver` 時只用按鈕。
 - 數字列的數字是連結：收藏文章 → `#/`、必備 → `?rating=must`、近 30 天新增 → `?recent=30`、已封存 → `?archived=1`；0 篇時不是連結。
 - 搜尋排序：標題或 repo 開頭 > 標題或 repo 包含 > 標籤完全相同（可加 `#`）> 摘要包含 > 內文包含（2 個字以上）；同級依推薦程度，再依發現日期。
-- 相關文章：與目前文章共用 2 個以上標籤（不計狀態標籤 `stable`、`beta`、`experimental`），最多 3 篇。
+- 相關文章：與目前文章共用 2 個以上標籤（不計狀態標籤 `beta`、`experimental`），最多 3 篇。
 - 「近 30 天新增」是瀏覽器本地日期的今天與前 29 天，不含未來日期。
 - 「跳到主要內容」、文章頁的目錄與內文的 `#段落` 連結只捲動、移動焦點，不改變網址。
 - 搜尋索引讀取失敗時，下拉選單顯示原因與「重試」按鈕。

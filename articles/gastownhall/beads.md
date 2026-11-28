@@ -4,7 +4,7 @@ summary: 給 AI 程式設計代理用的 issue tracker，以依賴圖記住任�
 discovered: 2026-07-15
 repo: gastownhall/beads
 homepage: https://beads.gascity.com
-tags: [golang, cli-tools, ai, stable]
+tags: [golang, cli-tools, ai]
 rating: 可參考
 source: 其他
 ---

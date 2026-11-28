@@ -4,7 +4,7 @@ summary: 框架無關的 JavaScript 動畫引擎，v4 改為模組化 ES modules
 discovered: 2026-11-28
 repo: juliangarnier/anime
 homepage: https://animejs.com
-tags: [javascript, frontend, stable, production]
+tags: [javascript, frontend, production]
 rating: 推薦
 source: 社群
 ---

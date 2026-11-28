@@ -25,7 +25,7 @@ title: Demo
 summary: 一句話
 discovered: 2026-11-25
 repo: o/demo
-tags: [python, cli-tools, stable]
+tags: [python, cli-tools, beta]
 rating: 推薦
 source: 社群
 source_url: https://example.com/post/#/a   # 註解；網址裡的 # 不是註解
@@ -102,12 +102,12 @@ def test_missing_repo_meta_is_marked(tmp_path: Path, vocab: Vocab) -> None:
     ("change", "message"),
     [
         (
-            ("[python, cli-tools, stable]", "[python, cli-tools, nope]"),
+            ("[python, cli-tools, beta]", "[python, cli-tools, nope]"),
             "tags.toml 沒有這些標籤：nope",
         ),
-        (("[python, cli-tools, stable]", "[cli-tools, stable, ai]"), "缺少「程式語言 & 框架」標籤"),
-        (("[python, cli-tools, stable]", "[python, stable]"), "標籤要 3 到 5 個"),
-        (("[python, cli-tools, stable]", "[python, cli-tools, python]"), "標籤重複"),
+        (("[python, cli-tools, beta]", "[cli-tools, beta, ai]"), "缺少「程式語言 & 框架」標籤"),
+        (("[python, cli-tools, beta]", "[python, beta]"), "標籤要 3 到 5 個"),
+        (("[python, cli-tools, beta]", "[python, cli-tools, python]"), "標籤重複"),
         (("rating: 推薦", "rating: 5 星"), "rating 只能是"),
         (("source: 社群", "source: 朋友"), "source 只能是"),
         (("repo: o/demo", "repo: o/other"), "檔案路徑是 o/demo"),
@@ -134,7 +134,7 @@ def test_missing_repo_meta_is_marked(tmp_path: Path, vocab: Vocab) -> None:
         (("title: Demo", "title: Demo\ntitle: Again"), "欄位 title 重複"),
         (("title: Demo", "Title: Demo"), "第 2 行格式不對"),
         (
-            ("tags: [python, cli-tools, stable]", "tags: [python, cli-tools"),
+            ("tags: [python, cli-tools, beta]", "tags: [python, cli-tools"),
             "tags 的清單沒有結尾的 ]",
         ),
     ],
@@ -159,9 +159,9 @@ def test_hash_without_space_is_kept_in_title(tmp_path: Path, vocab: Vocab) -> No
 
 
 def test_tag_count_boundaries(tmp_path: Path, vocab: Vocab) -> None:
-    five = "[python, cli-tools, stable, ai, automation]"
-    six = "[python, cli-tools, stable, ai, automation, learning]"
-    tags = "[python, cli-tools, stable]"
+    five = "[python, cli-tools, beta, ai, automation]"
+    six = "[python, cli-tools, beta, ai, automation, learning]"
+    tags = "[python, cli-tools, beta]"
     assert build(tmp_path / "a", vocab, {"o/demo.md": GOOD.replace(tags, five)}) == []
     errors = build(tmp_path / "b", vocab, {"o/demo.md": GOOD.replace(tags, six)})
     assert any("目前 6 個" in e for e in errors)

@@ -3,7 +3,7 @@ title: Umi-OCR
 summary: 免費開源的離線 OCR 軟體，支援截圖、批次圖片、PDF 文件與 QR Code 識別
 discovered: 2026-09-04
 repo: hiroi-sora/Umi-OCR
-tags: [python, desktop, automation, stable, favorites]
+tags: [python, desktop, automation, favorites]
 rating: 推薦
 source: 其他
 ---

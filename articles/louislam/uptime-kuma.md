@@ -4,7 +4,7 @@ summary: 自架的服務監控工具，介面友善，支援 90 多種通知管�
 discovered: 2026-11-27
 repo: louislam/uptime-kuma
 homepage: https://uptime.kuma.pet
-tags: [javascript, devops, self-hosted, stable, production]
+tags: [javascript, devops, self-hosted, production]
 rating: 推薦
 source: starstrata
 source_url: https://xjin9612.github.io/starstrata/#/repo/louislam/uptime-kuma

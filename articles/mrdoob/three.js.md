@@ -4,7 +4,7 @@ summary: 瀏覽器 3D 的基礎函式庫，提供 WebGL 與 WebGPU 渲染器、�
 discovered: 2026-11-28
 repo: mrdoob/three.js
 homepage: https://threejs.org
-tags: [javascript, frontend, framework, stable, production]
+tags: [javascript, frontend, framework, production]
 rating: 必備
 source: 社群
 ---

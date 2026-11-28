@@ -4,7 +4,7 @@ summary: 開源的 AI 代理工作區，支援多家模型、MCP 與技能市集
 discovered: 2026-08-22
 repo: lobehub/lobehub
 homepage: https://lobehub.com
-tags: [typescript, ai, fullstack, self-hosted, stable]
+tags: [typescript, ai, fullstack, self-hosted]
 rating: 推薦
 source: 其他
 ---

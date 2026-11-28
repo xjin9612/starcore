@@ -4,7 +4,7 @@ summary: 給 AI 程式設計助手的 UI/UX 設計技能，依產品類型推薦
 discovered: 2026-03-30
 repo: nextlevelbuilder/ui-ux-pro-max-skill
 homepage: https://uupm.cc
-tags: [python, ai, design, frontend, stable]
+tags: [python, ai, design, frontend]
 rating: 可參考
 source: 其他
 ---

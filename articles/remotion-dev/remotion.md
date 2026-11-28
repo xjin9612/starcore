@@ -4,7 +4,7 @@ summary: 用 React 寫程式產生影片的框架，可本機、伺服器或 AWS
 discovered: 2026-11-28
 repo: remotion-dev/remotion
 homepage: https://www.remotion.dev
-tags: [react, typescript, framework, stable, automation]
+tags: [react, typescript, framework, automation]
 rating: 推薦
 source: 社群
 ---

@@ -4,7 +4,7 @@ summary: 社群打造的現代化 Windows 檔案管理器，有分頁、雙窗�
 discovered: 2026-04-15
 repo: files-community/Files
 homepage: https://files.community
-tags: [csharp, desktop, stable]
+tags: [csharp, desktop, production]
 rating: 推薦
 source: 其他
 ---

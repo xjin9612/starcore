@@ -222,7 +222,7 @@ def test_article_not_found(page: Page, base_url: str) -> None:
     [
         # 共用 2 個以上非狀態標籤的有 4 篇，依推薦程度、發現日期取前 3 篇
         ("Tracer-Cloud/opensre", ["Firecrawl", "MiniMind", "last30days-skill"]),
-        # 只和 Firecrawl 共用 ai 與狀態標籤 stable，不算相關
+        # 和 opensre、last30days-skill 只共用 ai 與狀態標籤 beta，不算相關
         ("obra/superpowers", ["diagram-design"]),
         ("nginx/nginx", []),
     ],

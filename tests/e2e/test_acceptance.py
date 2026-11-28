@@ -229,7 +229,7 @@ def test_article_page_basics(page: Page, base_url: str) -> None:
     )
     expect(page.locator(".a-badges .rating .sr")).to_have_text("推薦程度：必備")
     tags = page.locator(".a-tags a").all_inner_texts()
-    assert tags == ["#cpp", "#backend", "#devops", "#stable", "#production"]
+    assert tags == ["#cpp", "#backend", "#devops", "#production"]
 
 
 def test_toc_marks_current_section(open_page: OpenPage, base_url: str) -> None:

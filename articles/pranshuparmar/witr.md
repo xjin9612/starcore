@@ -4,7 +4,7 @@ summary: 回答「這個東西為什麼在跑」的跨平台 CLI／TUI，把 pro
 discovered: 2026-08-29
 repo: pranshuparmar/witr
 homepage: https://pranshuparmar.github.io/witr/
-tags: [golang, cli-tools, devops, debugging, stable]
+tags: [golang, cli-tools, devops, debugging]
 rating: 推薦
 source: 其他
 ---

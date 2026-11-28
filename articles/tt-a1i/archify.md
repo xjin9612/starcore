@@ -4,7 +4,7 @@ summary: 讓 AI agent 把描述或程式碼倉庫畫成經過驗證、可互動�
 discovered: 2026-08-25
 repo: tt-a1i/archify
 homepage: https://archify.si
-tags: [javascript, dev-tools, ai, design, stable]
+tags: [javascript, dev-tools, ai, design]
 rating: 推薦
 source: 其他
 ---

@@ -4,7 +4,7 @@ summary: 自架的照片與影片管理平台，有手機自動備份、人臉�
 discovered: 2026-02-14
 repo: immich-app/immich
 homepage: https://immich.app
-tags: [typescript, self-hosted, stable, production, favorites]
+tags: [typescript, self-hosted, production, favorites]
 rating: 必備
 source: 其他
 ---

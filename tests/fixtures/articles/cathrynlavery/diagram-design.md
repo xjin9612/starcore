@@ -3,7 +3,7 @@ title: diagram-design
 summary: 讓 coding agent 產生編輯風格圖表的 skill
 discovered: 2026-11-05
 repo: cathrynlavery/diagram-design
-tags: [multi-lang, design, ai, stable]
+tags: [multi-lang, design, ai]
 rating: 推薦
 source: 社群
 source_url: https://example.com/post/diagram-design

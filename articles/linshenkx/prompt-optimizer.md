@@ -4,7 +4,7 @@ summary: 提示詞優化、測試與比較工具，有網頁、桌面、Chrome �
 discovered: 2026-11-29
 repo: linshenkx/prompt-optimizer
 homepage: https://prompt.always200.com
-tags: [typescript, vue, ai, self-hosted, stable]
+tags: [typescript, vue, ai, self-hosted]
 rating: 推薦
 source: 其他
 ---

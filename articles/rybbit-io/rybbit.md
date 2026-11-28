@@ -4,7 +4,7 @@ summary: 不用 Cookie 的開源網站與產品分析工具，有漏斗、留存
 discovered: 2026-02-01
 repo: rybbit-io/rybbit
 homepage: https://rybbit.com
-tags: [typescript, data, self-hosted, stable]
+tags: [typescript, data, self-hosted]
 rating: 推薦
 source: 其他
 ---

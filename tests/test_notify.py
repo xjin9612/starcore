@@ -132,13 +132,13 @@ def test_message_formats() -> None:
     assert message(nginx, vocab, "zh-TW", SITE) == (
         "新收藏：NGINX（必備）\n"
         "高效能的 web server、反向代理與負載平衡器\n"
-        "#cpp #backend #devops #stable #production\n"
+        "#cpp #backend #devops #production\n"
         "https://me.example/starcore/#/a/nginx/nginx"
     )
     assert message(nginx, vocab, "en", "").splitlines() == [
         "New pick: NGINX (Must-have)",
         "高效能的 web server、反向代理與負載平衡器",
-        "#cpp #backend #devops #stable #production",
+        "#cpp #backend #devops #production",
     ]
     risky = nginx.__class__(**{**nginx.__dict__, "title": "<b>&", "summary": "a<b"})
     assert message(risky, vocab, "zh-TW", "").splitlines()[:2] == [
@@ -193,7 +193,7 @@ def test_one_message_per_new_article(repo: Path, bot: Install) -> None:
     assert body["text"] == (
         "新收藏：Firecrawl（推薦）\n"
         "一個 API 搜尋、爬取並轉成 LLM 可用格式的網頁資料服務\n"
-        "#typescript #api #ai #self_hosted #stable\n"
+        "#typescript #api #ai #self_hosted\n"
         f"{SITE}#/a/firecrawl/firecrawl"
     )
 

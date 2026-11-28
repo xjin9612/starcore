@@ -3,7 +3,7 @@ title: qBittorrent Enhanced Edition
 summary: 非官方的 qBittorrent 強化分支，自動封鎖迅雷等只下載不上傳的客戶端
 discovered: 2026-06-09
 repo: c0re100/qBittorrent-Enhanced-Edition
-tags: [cpp, desktop, self-hosted, stable]
+tags: [cpp, desktop, self-hosted]
 rating: 推薦
 source: 其他
 ---

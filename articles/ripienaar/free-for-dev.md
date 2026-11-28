@@ -4,7 +4,7 @@ summary: 社群維護的 SaaS、PaaS、IaaS 免費方案清單，分類列出各
 discovered: 2026-08-10
 repo: ripienaar/free-for-dev
 homepage: https://free-for.dev
-tags: [multi-lang, resources, learning, stable, favorites]
+tags: [multi-lang, resources, learning, favorites]
 rating: 推薦
 source: 其他
 ---

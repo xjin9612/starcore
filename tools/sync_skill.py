@@ -39,8 +39,9 @@ def blocks(vocab: Vocab) -> dict[str, str]:
         "",
         f"1. 每篇至少包含一個「{'」或「'.join(vocab.required_labels)}」標籤。",
         f"2. 每篇 {TAGS_MIN} 到 {TAGS_MAX} 個標籤。",
-        "3. 組合：技術類別 + 項目類型 + 狀態 + 其他（選填）。",
-        "4. 「熱門」與「已封存」由網站自動判斷，不要寫進 tags。",
+        "3. 組合：技術類別 + 項目類型 + 其他（選填）。",
+        "4. 還不穩定時才加「專案狀態」標籤；穩定可用的項目不加。",
+        "5. 「熱門」與「已封存」由網站自動判斷，不要寫進 tags。",
     ]
     for c in vocab.categories:
         title = f"### {c.label}" + ("（至少選一個）" if c.required else "")

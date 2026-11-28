@@ -77,12 +77,12 @@ tags = [
   { tag = "design", desc = "設計相關", desc_en = "Design" },
 ]
 
+# 穩定可用的項目不加狀態標籤，只有還不穩定時才標。
 [[category]]
 key = "status"
 label = "專案狀態"
 label_en = "Status"
 tags = [
-  { tag = "stable", desc = "穩定可用", desc_en = "Stable" },
   { tag = "beta", desc = "測試版本", desc_en = "Beta" },
   { tag = "experimental", desc = "實驗性", desc_en = "Experimental" },
 ]

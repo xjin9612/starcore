@@ -4,7 +4,7 @@ summary: 高效能的 web server、反向代理與負載平衡器
 discovered: 2026-11-20
 repo: nginx/nginx
 homepage: https://nginx.org
-tags: [cpp, backend, devops, stable, production]
+tags: [cpp, backend, devops, production]
 rating: 必備
 source: 其他
 ---

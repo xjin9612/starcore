@@ -4,7 +4,7 @@ summary: 把 macOS 的「快速查看」帶到 Windows，選取檔案按空白�
 discovered: 2026-10-15
 repo: QL-Win/QuickLook
 homepage: https://quicklookapp.vercel.app/
-tags: [csharp, desktop, stable, favorites]
+tags: [csharp, desktop, favorites]
 rating: 推薦
 source: 其他
 ---

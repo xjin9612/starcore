@@ -3,7 +3,7 @@ title: legacy-sync（示意：已封存）
 summary: 同步本機與雲端資料夾的命令列工具
 discovered: 2025-06-02
 repo: example-org/legacy-sync
-tags: [golang, cli-tools, stable]
+tags: [golang, cli-tools, backend]
 rating: 推薦
 source: 其他
 ---

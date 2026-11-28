@@ -4,7 +4,7 @@ summary: 阿里巴巴開源的 AI 程式碼審查 CLI，以確定性工程管線
 discovered: 2026-09-24
 repo: alibaba/open-code-review
 homepage: https://open-codereview.ai
-tags: [golang, code-quality, ai, devops, stable]
+tags: [golang, code-quality, ai, devops]
 rating: 推薦
 source: 其他
 ---

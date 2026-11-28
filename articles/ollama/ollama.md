@@ -4,7 +4,7 @@ summary: 在自己電腦上下載與執行開源大語言模型的工具，附 R
 discovered: 2026-09-24
 repo: ollama/ollama
 homepage: https://ollama.com
-tags: [golang, ai, cli-tools, self-hosted, stable]
+tags: [golang, ai, cli-tools, self-hosted]
 rating: 必備
 source: 其他
 ---

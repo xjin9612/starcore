@@ -4,7 +4,7 @@ summary: 免費開源的 Windows 動態桌布工具，支援影片、網頁與 U
 discovered: 2026-06-19
 repo: lively-community/lively
 homepage: https://livelywallpaper.net
-tags: [csharp, desktop, stable]
+tags: [csharp, desktop, production]
 rating: 推薦
 source: 其他
 ---

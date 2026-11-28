@@ -4,7 +4,7 @@ summary: 以 Rust 打造的可觀測性平台，日誌、指標、追蹤與 RUM 
 discovered: 2026-09-15
 repo: openobserve/openobserve
 homepage: https://openobserve.ai
-tags: [rust, devops, self-hosted, stable, production]
+tags: [rust, devops, self-hosted, production]
 rating: 推薦
 source: 其他
 ---

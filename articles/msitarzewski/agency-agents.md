@@ -3,7 +3,7 @@ title: Agency Agents
 summary: 兩百多個附人格、流程與交付物的 AI agent 提示詞，可安裝到 Claude Code、Cursor 等十多種工具
 discovered: 2026-03-11
 repo: msitarzewski/agency-agents
-tags: [multi-lang, ai, resources, dev-tools, stable]
+tags: [multi-lang, ai, resources, dev-tools]
 rating: 可參考
 source: 其他
 ---

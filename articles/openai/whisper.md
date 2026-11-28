@@ -3,7 +3,7 @@ title: Whisper
 summary: OpenAI 開源的多語言語音辨識模型與 Python 參考實作，可在本機轉錄、翻譯成英文與辨識語言
 discovered: 2026-11-28
 repo: openai/whisper
-tags: [python, ai, cli-tools, self-hosted, stable]
+tags: [python, ai, cli-tools, self-hosted]
 rating: 推薦
 source: 社群
 ---

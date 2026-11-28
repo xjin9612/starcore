@@ -4,7 +4,7 @@ summary: 視覺化流程自動化與 AI 代理平台，可自架；授權是 fai
 discovered: 2026-11-28
 repo: n8n-io/n8n
 homepage: https://n8n.io
-tags: [typescript, automation, ai, self-hosted, stable]
+tags: [typescript, automation, ai, self-hosted]
 rating: 推薦
 source: 社群
 ---

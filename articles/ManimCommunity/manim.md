@@ -4,7 +4,7 @@ summary: 社群維護的 Python 數學動畫框架，從 3Blue1Brown 的 manim �
 discovered: 2026-11-28
 repo: ManimCommunity/manim
 homepage: https://www.manim.community
-tags: [python, framework, stable, learning]
+tags: [python, framework, learning]
 rating: 推薦
 source: 社群
 ---

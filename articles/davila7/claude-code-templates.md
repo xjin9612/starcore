@@ -4,7 +4,7 @@ summary: Claude Code 元件目錄與 CLI，用一行 npx 安裝 agents、skills�
 discovered: 2026-09-12
 repo: davila7/claude-code-templates
 homepage: https://www.aitmpl.com
-tags: [nodejs, cli-tools, ai, resources, stable]
+tags: [nodejs, cli-tools, ai, resources]
 rating: 可參考
 source: 其他
 ---

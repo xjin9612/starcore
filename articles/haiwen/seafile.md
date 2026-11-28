@@ -4,7 +4,7 @@ summary: 自架的檔案同步與分享平台，以資料庫為單位同步、�
 discovered: 2026-10-07
 repo: haiwen/seafile
 homepage: https://www.seafile.com
-tags: [cpp, python, self-hosted, stable, production]
+tags: [cpp, python, self-hosted, production]
 rating: 推薦
 source: 其他
 ---

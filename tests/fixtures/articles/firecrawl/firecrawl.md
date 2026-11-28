@@ -4,7 +4,7 @@ summary: 一個 API 搜尋、爬取並轉成 LLM 可用格式的網頁資料服�
 discovered: 2026-11-24
 repo: firecrawl/firecrawl
 homepage: https://www.firecrawl.dev
-tags: [typescript, api, ai, self-hosted, stable]
+tags: [typescript, api, ai, self-hosted]
 rating: 推薦
 source: 社群
 source_url: https://example.com/post/firecrawl

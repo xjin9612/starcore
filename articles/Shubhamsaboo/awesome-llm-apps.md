@@ -3,7 +3,7 @@ title: Awesome LLM Apps
 summary: 上百個開源的 AI 代理、代理技能與 RAG 應用範例，可直接複製執行，適合學習 LLM 應用開發
 discovered: 2026-04-04
 repo: Shubhamsaboo/awesome-llm-apps
-tags: [python, ai, resources, learning, stable]
+tags: [python, ai, resources, learning]
 rating: 推薦
 source: 其他
 ---

@@ -4,7 +4,7 @@ summary: 本地優先的 Windows 10/11 桌面整理工具，用真實資料夾�
 discovered: 2026-09-12
 repo: Tianyu199509/DeskBox
 homepage: https://deskbox.fun
-tags: [csharp, desktop, stable, production]
+tags: [csharp, desktop, production]
 rating: 推薦
 source: 其他
 ---

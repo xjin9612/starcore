@@ -3,7 +3,7 @@ title: Build Your Own X
 summary: 從零重建資料庫、Git、作業系統、程式語言等技術的教學連結清單，依主題與程式語言分類
 discovered: 2026-02-05
 repo: codecrafters-io/build-your-own-x
-tags: [multi-lang, learning, resources, stable, favorites]
+tags: [multi-lang, learning, resources, favorites]
 rating: 推薦
 source: 其他
 ---

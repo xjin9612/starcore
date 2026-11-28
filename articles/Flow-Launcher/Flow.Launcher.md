@@ -4,7 +4,7 @@ summary: Windows 鍵盤啟動器，搜尋 App、檔案與網頁，並有社群�
 discovered: 2026-09-27
 repo: Flow-Launcher/Flow.Launcher
 homepage: https://flowlauncher.com
-tags: [csharp, dev-tools, desktop, stable]
+tags: [csharp, dev-tools, desktop]
 rating: 推薦
 source: 其他
 ---

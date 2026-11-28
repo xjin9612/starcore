@@ -4,7 +4,7 @@ summary: 把完整網頁存成單一 HTML 檔的瀏覽器擴充套件，另有�
 discovered: 2026-09-06
 repo: gildas-lormeau/SingleFile
 homepage: https://www.getsinglefile.com
-tags: [javascript, cli-tools, automation, stable, favorites]
+tags: [javascript, cli-tools, automation, favorites]
 rating: 必備
 source: 其他
 ---

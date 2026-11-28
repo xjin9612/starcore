@@ -4,7 +4,7 @@ summary: AI agent 的編輯風格圖表技能，52 種圖表，輸出自足的 H
 discovered: 2026-08-13
 repo: cathrynlavery/diagram-design
 homepage: https://diagramdesign.dev
-tags: [multi-lang, design, ai, dev-tools, stable]
+tags: [multi-lang, design, ai, dev-tools]
 rating: 推薦
 source: 其他
 ---

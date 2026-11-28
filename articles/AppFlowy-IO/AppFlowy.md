@@ -4,7 +4,7 @@ summary: 以 Flutter 與 Rust 寫成的 Notion 替代品，可離線本機使用
 discovered: 2026-11-28
 repo: AppFlowy-IO/AppFlowy
 homepage: https://appflowy.com
-tags: [multi-lang, desktop, mobile, self-hosted, stable]
+tags: [multi-lang, desktop, mobile, self-hosted]
 rating: 可參考
 source: 社群
 ---

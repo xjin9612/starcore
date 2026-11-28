@@ -4,7 +4,7 @@ summary: 整合 WinGet、Scoop、Chocolatey、pip、npm 等套件管理器的圖
 discovered: 2026-06-17
 repo: Devolutions/UniGetUI
 homepage: https://devolutions.net/unigetui/
-tags: [csharp, dev-tools, desktop, automation, stable]
+tags: [csharp, dev-tools, desktop, automation]
 rating: 推薦
 source: 其他
 ---

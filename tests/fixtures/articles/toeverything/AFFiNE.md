@@ -4,7 +4,7 @@ summary: 整合文件、白板與資料庫的開源知識庫，可自架
 discovered: 2026-11-18
 repo: toeverything/AFFiNE
 homepage: https://affine.pro
-tags: [typescript, fullstack, self-hosted, stable]
+tags: [typescript, fullstack, self-hosted]
 rating: 推薦
 source: 社群
 source_url: https://example.com/post/affine
