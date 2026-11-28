@@ -104,6 +104,8 @@ button { font: inherit; color: inherit; }
 /* ===== 主體 ===== */
 .wrap { flex: 1 0 auto; width: 100%; max-width: var(--content-max); margin: 0 auto; padding: 8px var(--page-pad) 40px; }
 .subnav { position: sticky; top: 0; z-index: 15; background: var(--bg); display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); }
+/* 文章頁的分頁列跟著捲走，捲動後只固定一行精簡列 */
+body:has(.a-page) .subnav { position: static; }
 .tabs { position: relative; flex: 1; min-width: 0; display: flex; gap: 28px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { padding: 12px 2px; font-weight: 600; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; display: flex; align-items: center; gap: 8px; white-space: nowrap; outline-offset: -2px; }

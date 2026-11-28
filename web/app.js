@@ -537,7 +537,8 @@ function afterPaint(mode, route, isSkeleton) {
 
 /* ===== 吸頂高度 ===== */
 function measureSticky() {
-  const subH = $('#subnav').offsetHeight;
+  const subnav = $('#subnav');
+  const subH = getComputedStyle(subnav).position === 'sticky' ? subnav.offsetHeight : 0;
   const filters = $('#filters');
   const desktop = matchMedia('(min-width: 721px)').matches;
   const root = document.documentElement;
@@ -548,9 +549,9 @@ function measureSticky() {
   updateStuck();
 }
 function updateStuck() {
-  // 文章頁：標題捲到分頁列底下之後才顯示固定列
+  // 文章頁：標題捲出畫面之後才顯示固定列
   const mini = $('.a-mini');
-  if (mini) mini.hidden = !(matchMedia('(min-width: 721px)').matches && $('.a-head h2').getBoundingClientRect().bottom <= $('#subnav').offsetHeight);
+  if (mini) mini.hidden = !(matchMedia('(min-width: 721px)').matches && $('.a-head h2').getBoundingClientRect().bottom <= 0);
   const f = $('#filters');
   if (!f) return;
   const top = parseFloat(getComputedStyle(f).top) || 0;

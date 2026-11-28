@@ -465,7 +465,8 @@ def test_mini_bar_appears_after_the_title_scrolls_away(
     bar = mini.bounding_box()
     side = page.locator(".a-side").bounding_box()
     assert tabs and bar and side
-    assert bar["y"] == tabs["y"] + tabs["height"], "固定列貼在分頁列下方"
+    assert tabs["y"] + tabs["height"] <= 0, "文章頁的分頁列跟著捲走"
+    assert bar["y"] == 0, "固定列貼齊視窗頂端"
     assert bar["height"] <= 60, "固定列只佔一行"
     assert side["y"] >= bar["y"] + bar["height"], "右欄不被固定列蓋住"
     page.evaluate("window.scrollTo(0, 0)")
