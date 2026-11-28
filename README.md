@@ -13,7 +13,7 @@ starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一
 
 **網站：<https://xjin9612.github.io/starcore/>**（介面與文章皆為繁體中文）
 
-- 文章列表：四級推薦程度、標籤交集篩選、搜尋、三種排序；標籤總覽；文章頁有目錄、repo 資訊卡與相關文章。
+- 收藏文章頁：卡片與列表兩種檢視、四級推薦程度、標籤交集篩選、搜尋、三種排序；標籤總覽；文章頁有目錄、repo 資訊卡與相關文章。
 - repo 資訊（star、語言、授權、最後 push、是否封存）每天從 GitHub 抓取並 commit 到 `repo_meta.json`，文章裡不寫會過期的數字。
 - starstrata 有追蹤的文章附上它的 repo 頁連結；今天在 starstrata Trending 榜上的 repo 標示「今日上榜」。
 - 每篇新文章發一則 Telegram 訊息。介面可選繁體中文或英文，有淺色與深色主題。
@@ -88,14 +88,14 @@ GITHUB_TOKEN=<token> uv run starcore meta     # 抓取 repo 資訊寫入 repo_me
 |---|---|
 | `0` | 成功 |
 | `1` | 部分 repo 查詢失敗（其他照常寫入），或部分 Telegram 訊息發送失敗（其他照常發送） |
-| `2` | 設定、`tags.toml`、`repo_meta.json`、文章或環境變數有錯誤，輸出目錄不能取代，或 `notify` 的 git 錯誤；沒有寫入任何東西 |
+| `2` | 設定、`tags.toml`、`repo_meta.json`、文章或環境變數有錯誤，輸出目錄不能取代或寫檔失敗，或 `notify` 的 git 錯誤；沒有寫入任何東西 |
 
 ## 隱私與安全
 
 - token：workflow 使用 GitHub Actions 提供的 `GITHUB_TOKEN`，Telegram 的 bot token 與 chat ID 從 repo secrets 讀取。token 不會寫進 log 或錯誤訊息。
 - 公開的資料：網站、文章與 `repo_meta.json` 都是公開的。建置時也會讀取 starstrata 公開的資料檔。
 - 權限：workflow 預設只能讀取 repo。`meta` job 可以寫入內容，用來 commit `repo_meta.json`。`deploy` job 可以寫入 Pages 並取得 OIDC token，這是 GitHub Pages 部署的要求。
-- 瀏覽器端：網站不從其他主機載入任何東西，也沒有分析工具。主題選擇存在 `localStorage`，頁面狀態存在 `sessionStorage`。
+- 瀏覽器端：網站不從其他主機載入任何東西，也沒有分析工具。主題與檢視方式（卡片或列表）的選擇存在 `localStorage`，頁面狀態存在 `sessionStorage`。
 
 ## 已知限制
 
@@ -103,6 +103,8 @@ GITHUB_TOKEN=<token> uv run starcore meta     # 抓取 repo 資訊寫入 repo_me
 - repo 資訊一天更新一次；push 時只查新文章。
 - 只支援繁體中文寫作：文章、文章 skill、欄位值（例如 `rating: 推薦`）與命令列訊息都是繁體中文，`site.locale` 只切換網站介面。內文不能放圖片。
 - push 建置失敗時，那次新增的文章不發訊息，修正後的 push 也不會補發。重跑 workflow 會重複發送。
+- 每次執行都建置 `main` 最新的 commit。較晚的 push 帶有錯誤的文章、且在較早那次執行建置前進了 `main` 時，較早那次新增的文章不部署也不發訊息；修正的 push 只通知自己新增的文章。
+- Telegram 訊息之間間隔 3 秒，避開 Telegram 對群組約每分鐘 20 則的[上限](https://core.telegram.org/bots/faq#my-bot-is-hitting-limits-how-do-i-avoid-this)。仍然發送失敗的訊息不會補發。
 - 搬移文章時同時大幅改寫，會被當成新文章並發送訊息。
 
 ## 開發

@@ -66,6 +66,8 @@ uv run python tools/sync_skill.py
 
 - 測試不連網路。`tests/conftest.py` 讓 `urllib.request.urlopen` 一律失敗；HTTP 用假的 transport 模擬。
 - 測試不依賴 repo 的 `config.toml` 與使用者的 git 設定：設定檔由 `tests/support.py` 產生，呼叫 git 的測試設定 `GIT_CONFIG_GLOBAL=/dev/null`。
+  - 例外是 `tests/test_cli.py` 的 `test_repo_files_build`：用 repo 的 `config.toml`、`articles/`、`repo_meta.json` 建置網站，確認真實文章通過驗證。
+- `tests/conftest.py` 在每個測試前移除環境變數 `GITHUB_TOKEN` 與 `TELEGRAM_*`，需要的測試自己設定。
 - 測試用的資料放在 `tests/fixtures/`：
   - `articles/`：10 篇示意文章，由 `make_samples.py` 產生。`tests/test_build.py` 檢查兩者一致，改文章時改產生器再重新產生。
   - `repo_meta.json`：示意文章的 repo 資訊。
@@ -78,7 +80,7 @@ uv run python tools/sync_skill.py
   - 讀取失敗、載入中、查不到 repo 等狀態，用 Playwright 攔截 `data/*.json` 的請求呈現。
   - 每個測試結束時檢查：沒有 JS 錯誤、沒有失敗的請求（含連線失敗）、沒有連到本機以外的網址。預期會出錯的測試自己檢查後清空。
   - 用 Playwright 的等待條件，不用固定秒數的等待。
-  - `test_pages.py`：列表、文章頁、標籤頁、搜尋、主題、載入狀態、英文介面與寬度的檢查。`test_acceptance.py`：[pages.md](pages.md) 驗收清單中 `test_pages.py` 沒有涵蓋的項目。`test_themes.py`：各頁面與狀態在 zh／en × 淺色／深色下的文字對比（一般文字至少 4.5:1、大字至少 3:1，停用的控制項除外）與橫向捲軸。
+  - `test_pages.py`：收藏文章頁、文章頁、標籤頁、搜尋、主題、載入狀態、英文介面與寬度的檢查。`test_acceptance.py`：[pages.md](pages.md) 驗收清單中 `test_pages.py` 沒有涵蓋的項目。`test_themes.py`：各頁面與狀態在 zh／en × 淺色／深色下的文字對比（一般文字至少 4.5:1、大字至少 3:1，停用的控制項除外）與橫向捲軸。
 
 ## 設定
 
@@ -116,7 +118,7 @@ uv run python tools/sync_skill.py
 |---|---|
 | `0` | 成功 |
 | `1` | `meta` 有 repo 查詢失敗，其他 repo 的結果照常寫入；或 `notify` 有訊息發送失敗，其他訊息照常發送 |
-| `2` | 輸入有錯誤，沒有產生任何輸出：設定、`tags.toml`、`repo_meta.json`、文章、`meta` 缺 `GITHUB_TOKEN`、`TELEGRAM_THREAD_ID` 不合法、輸出目錄不能取代、`notify` 的 git repo 或 `--after` 找不到 |
+| `2` | 輸入有錯誤或寫檔失敗，沒有產生任何輸出：設定、`tags.toml`、`repo_meta.json`、文章、`meta` 缺 `GITHUB_TOKEN`、`TELEGRAM_THREAD_ID` 不合法、輸出目錄不能取代、`site` 或 `meta` 寫檔失敗、`notify` 的 git repo 或 `--after` 找不到 |
 
 ## repo 結構
 
@@ -153,7 +155,7 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 | 欄位 | 必填 | 規則 |
 |---|---|---|
 | `title` | 是 | 項目名稱，100 字以內 |
-| `summary` | 是 | 一句話，60 字以內，顯示在列表卡片 |
+| `summary` | 是 | 一句話，60 字以內，顯示在收藏文章頁的卡片與列表 |
 | `discovered` | 是 | `YYYY-MM-DD` |
 | `repo` | 是 | `owner/name`，必須與檔案路徑 `articles/<owner>/<name>.md` 完全相同 |
 | `tags` | 是 | `[a, b, c]`，3 到 5 個，只能用 `tags.toml` 的標籤，至少一個來自 `required` 分類（程式語言 & 框架），不可重複 |
@@ -165,6 +167,7 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 - 欄位區只支援 `key: value`、`key: [a, b]` 與行尾 ` # 註解`（空白加 `#`；網址裡的 `/#/` 不算註解）。不引入 YAML 套件。
 - `title` 與 `summary` 不能含「空白 + `#`」：它會被當成註解截掉，所以直接報錯。`C#` 這類沒有前置空白的寫法可以。
 - `tags` 以外的欄位不能寫成清單。
+- 值不加引號：前後是成對的 `"` 或 `'` 時報錯。
 - 檔案路徑的 owner 與 name 只能用英數、`_`、`.`、`-`。`articles/` 底下除了 `.gitkeep`，其他檔案（其他層級、副檔名不是小寫 `.md`）都視為錯誤。
 - 檔案用 UTF-8；開頭的 BOM 會被略過。
 - 不認得的欄位、缺欄位、值不合規則：建置失敗（結束碼 2），列出每篇的每個錯誤。同一個 repo（不分大小寫）有兩篇也失敗。
@@ -222,6 +225,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - 只取代空目錄或有 `.starcore-site` 的目錄；其他情況（有其他檔案、是檔案、是 symlink）拒絕，結束碼 `2`。
 - 輸出目錄與 `web/`、`assets/`、文章目錄重疊（相同或互相包含）時拒絕，結束碼 `2`。
 - 所有文章通過驗證後才開始寫檔。驗證失敗或寫檔失敗時，輸出目錄維持原樣，暫存目錄刪除。
+- 舊網站先改名成備份目錄，新網站換上後才刪除；刪不掉時留下 `.<輸出目錄名稱>-*-old`。
 - `.starcore-site` 會跟著網站部署，內容是空的。
 - `repo_meta.json` 不存在時記警告，所有文章顯示查不到 repo 資訊。
 
@@ -229,7 +233,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 
 - `<html lang>`：`site.locale` 為 `zh-TW` 時填 `zh-Hant`，`en` 時填 `en`。
 - `<!-- site:meta -->`：依 `site.locale` 的說明、Open Graph 與 Twitter card 標籤。`og:url`、`og:image` 用 `site.url` 組成絕對網址；`site.url` 是空字串時不輸出這兩個。
-- `<!-- site:repo-link -->` 到 `<!-- /site:repo-link -->`：頁尾的 GitHub 連結，`__REPO_URL__`、`__REPO_NAME__` 換成實際值。repo 依序取 `GITHUB_REPOSITORY` 環境變數與 git 的 `origin` remote；都取不到時移除整段。
+- `<!-- site:repo-link -->` 到 `<!-- /site:repo-link -->`：頁尾的 GitHub 連結，`__REPO_URL__`、`__REPO_NAME__` 換成實際值。repo 依序取 `GITHUB_REPOSITORY` 環境變數與 git 的 `origin` remote（主機必須是 github.com）；都取不到時移除整段。
 - `<!-- site:starstrata-link -->` 到 `<!-- /site:starstrata-link -->`、`<!-- site:starfault-link -->` 到 `<!-- /site:starfault-link -->`：頁尾家族導覽裡的 starstrata、starfault 連結，`__STARSTRATA_URL__`、`__STARFAULT_URL__` 換成 `starstrata.url`、`starfault.url`；空字串時移除整段。
 - 頁尾依 starbedrock README 的共通原則：左邊是「地層觀測站」與三站的按鈕，右邊是 GitHub 原始碼按鈕。按鈕有外框並附各站 icon；starcore 是目前這站，用主色框標出，不做連結。
 - `web/family/` 的 icon 複製自其他 repo，對方換 icon 時要重新複製：`starstrata.svg`、`starfault.svg` 來自各 repo 的 `assets/icon.svg`，`observatory.svg` 來自 starbedrock 的 `telegram/group-photo.svg`。
@@ -244,7 +248,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 | `data/search.json` | `items[]`，順序同 `articles.json`：`repo, text` |
 | `data/articles/<owner>/<name>.json` | `{ repo, html, toc }` |
 
-- `text` 是內文的純文字（前 4,000 字），給搜尋用。列表頁只讀 `articles.json`；第一次使用搜尋時才讀 `search.json`，不另外做索引。
+- `text` 是內文的純文字（前 4,000 字），給搜尋用；區塊之間以空白分隔，粗體、連結等行內標記不插入空白。收藏文章頁只讀 `articles.json`；搜尋框第一次取得焦點時才讀 `search.json`。搜尋直接比對 `text`，不另外建索引。
 - `rating`、`source` 輸出代碼（`must`、`rec`、`ref`、`watch`；`community`、`starstrata`、`other`），文字由 `tags.json` 依介面語言選用。
 
 ## 通知
@@ -268,10 +272,13 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - `before` 是全為 0 的 SHA（新分支）或找不到的 commit（force push）時記警告並略過，避免把既有文章都當成新文章。
 - `--git-dir` 不是 git repo、`after` 找不到時，結束碼 `2`。
 - 建置失敗的 push 不會部署，也不發通知；修正後的 push 裡那篇文章已不是新增，不會補發。
+- `check` 與 `build` checkout 分支最新的 commit，不是觸發的 commit。較晚的 push 帶有錯誤的文章、且在較早那次執行的 `build` checkout 前進了 `main` 時，較早那次也失敗，它新增的文章不部署也不通知。修正的 push 只通知自己新增的文章。
 - 重跑 workflow 會重複發送。
 - `site.yml` 的 `concurrency` 依序排隊，上限 100 個；超過上限時 GitHub 取消新的執行，那次 push 新增的文章不會通知。
 - 用 Bot API `sendMessage`，`parse_mode` 為 `HTML`，關閉連結預覽；標題、摘要、標籤與網址做 HTML 跳脫。
-- 某則訊息發送失敗時，其他文章照常發送，最後結束碼 `1`，log 列出失敗的 repo。
+- 某則訊息發送失敗時，其他文章照常發送，最後結束碼 `1`，log 列出失敗的 repo。失敗的文章不會自動補發。
+- 訊息之間間隔 3 秒（`MESSAGE_INTERVAL_SECONDS`），每個分段與發送失敗的訊息都算一則，第一則之前不等待。Telegram 對同一群組約每分鐘 20 則（[Bot FAQ](https://core.telegram.org/bots/faq#my-bot-is-hitting-limits-how-do-i-avoid-this)）。
+- `notify` job 的時限是 10 分鐘；間隔 3 秒時，一次 push 發得完的訊息少於 200 則。
 - 單則訊息超過 4096 字元時依行分段發送。每則最多嘗試 3 次：連線錯誤與 5xx 間隔 1、2 秒重試；429 且 `retry_after` 是 0 到 60 的整數時等待後重試。
 - `title` 最多 100 字、`summary` 最多 60 字，通知訊息不會超過 4096 字元。分段時的硬切不避開 HTML 標籤與 entity。
 - `sendMessage` 不是冪等操作：Telegram 已收下但回應失敗時，重試會重複發送。
@@ -288,7 +295,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 
 | 網址 | 頁面 |
 |---|---|
-| `#/?tags=a,b&rating=must&recent=30&archived=1&sort=stars` | 收藏文章（預設值不寫）。`recent=30` 只列近 30 天新增，`archived=1` 只列 repo 已封存。`sort`：`new`（預設）、`rating`、`stars` |
+| `#/?tags=a,b&rating=must&recent=30&archived=1&sort=stars` | 收藏文章頁（預設值不寫）。`recent=30` 只列近 30 天新增，`archived=1` 只列 repo 已封存。`sort`：`new`（預設）、`rating`、`stars` |
 | `#/tags` | 標籤總覽 |
 | `#/a/<owner>/<name>` | 文章頁，大小寫不同也找得到 |
 
@@ -296,13 +303,13 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 
 - 篩選：推薦程度單選；標籤多選、取交集。標籤面板的數字是「再加上這個標籤後剩幾篇」，0 篇的標籤停用（已選的除外）。
 - 網址裡不存在的標籤、推薦程度，以及 `recent`、`archived` 的其他值直接忽略，並把網址改回乾淨的寫法。
-- 長清單依 starbedrock README 的共通原則分批顯示：每批卡片檢視 24 篇、列表檢視 48 篇；清單下方有「顯示更多（還有 N 篇）」按鈕，捲到接近按鈕時自動再接一批，自動載入到 4 批為止，之後只用按鈕，頁尾才捲得到。只附加新項目、不重繪已顯示的項目；載入後由 `aria-live` 念出已顯示篇數，按按鈕時焦點移到第一個新項目。超過一批才有這一區。改篩選、排序或檢視時從第一批重新開始，返回時還原已載入的篇數；沒有 `IntersectionObserver` 時只用按鈕。
+- 長清單依 starbedrock README 的共通原則分批顯示：每批卡片檢視 24 篇、列表檢視 48 篇；清單下方有「顯示更多（還有 N 篇）」按鈕，捲到接近按鈕時自動再接一批，自動載入到 4 批為止，之後只用按鈕，頁尾才捲得到。只附加新項目、不重繪已顯示的項目；載入後由 `aria-live` 念出已顯示篇數，按按鈕時焦點移到第一個新項目。超過一批才有這一區。改篩選、排序或檢視時從第一批重新開始，返回時還原已載入的篇數；自動載入的上限依目前的檢視計算；沒有 `IntersectionObserver` 時只用按鈕。
 - 數字列的數字是連結：收藏文章 → `#/`、必備 → `?rating=must`、近 30 天新增 → `?recent=30`、已封存 → `?archived=1`；0 篇時不是連結。
 - 搜尋排序：標題或 repo 開頭 > 標題或 repo 包含 > 標籤完全相同（可加 `#`）> 摘要包含 > 內文包含（2 個字以上）；同級依推薦程度，再依發現日期。
 - 相關文章：與目前文章共用 2 個以上標籤（不計狀態標籤 `beta`、`experimental`），最多 3 篇。
 - 「近 30 天新增」是瀏覽器本地日期的今天與前 29 天，不含未來日期。
 - 「跳到主要內容」、文章頁的目錄與內文的 `#段落` 連結只捲動、移動焦點，不改變網址。
-- 搜尋索引讀取失敗時，下拉選單顯示原因與「重試」按鈕。
+- `articles.json` 或 `tags.json` 讀取失敗時，搜尋下拉選單顯示原因與「重試」按鈕。只有 `search.json` 讀不到（含格式不對）時，照常搜尋標題、repo、標籤與摘要，下拉選單底部註明內文搜尋暫時無法使用，並附「重試」。
 
 ## GitHub Actions
 
@@ -319,7 +326,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - `site.yml` 的 `check` job 跑 `sync_skill.py --check`、ruff、mypy、pytest，失敗時不抓取 repo 資訊也不部署。瀏覽器測試只在 `ci.yml` 跑。
 - `site.yml` 的 `meta` job：
   - 排程與手動執行時查全部文章；push 時加 `--only-new`，只查新文章，新文章部署時就有 repo 資訊。
-  - `repo_meta.json` 有變動才 commit，以 `github-actions[bot]` push 到 `main`；push 失敗時 rebase 後重試，最多 3 次。
+  - `repo_meta.json` 有變動才 commit，以 `github-actions[bot]` push 到 `main`；push 失敗時 rebase 後重試，最多 3 次。commit 訊息的日期依 `site.timezone`。
   - 抓取部分失敗時照常 commit 已取得的資料，job 最後標為失敗。
   - `GITHUB_TOKEN` 權限為 `contents: write`。`GITHUB_TOKEN` push 的 commit 不會再觸發 workflow。
 - `build` job 在 `check` 與 `meta` 之後執行，checkout 分支最新的 commit；`meta` 失敗時仍用現有資料照常部署。
