@@ -31,6 +31,22 @@
   "pushed_at": "2026-11-27",
   "stars": 16114
  },
+ "OpenAPITools/openapi-generator": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:24:06+00:00",
+  "language": "Java",
+  "license": "Apache-2.0",
+  "pushed_at": "2026-11-28",
+  "stars": 26879
+ },
+ "PlayEdu/PlayEdu": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:24:06+00:00",
+  "language": "Java",
+  "license": "Apache-2.0",
+  "pushed_at": "2026-10-12",
+  "stars": 3333
+ },
  "QL-Win/QuickLook": {
   "archived": false,
   "fetched_at": "2026-11-28T11:16:34+00:00",
@@ -46,6 +62,22 @@
   "license": "Apache-2.0",
   "pushed_at": "2026-11-28",
   "stars": 145999
+ },
+ "YunaiV/ruoyi-vue-pro": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:24:06+00:00",
+  "language": "Java",
+  "license": "MIT",
+  "pushed_at": "2026-11-28",
+  "stars": 40685
+ },
+ "ahmedkhaleel2004/gitdiagram": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:24:06+00:00",
+  "language": "TypeScript",
+  "license": "MIT",
+  "pushed_at": "2026-11-24",
+  "stars": 19152
  },
  "c0re100/qBittorrent-Enhanced-Edition": {
   "archived": false,
@@ -110,6 +142,14 @@
   "license": "MIT",
   "pushed_at": "2025-11-20",
   "stars": 49055
+ },
+ "hoppscotch/hoppscotch": {
+  "archived": false,
+  "fetched_at": "2026-11-28T11:24:06+00:00",
+  "language": "TypeScript",
+  "license": "MIT",
+  "pushed_at": "2026-11-27",
+  "stars": 81004
  },
  "iib0011/omni-tools": {
   "archived": false,
