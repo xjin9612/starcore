@@ -78,7 +78,7 @@ uv run python tools/sync_skill.py
   - 讀取失敗、載入中、查不到 repo 等狀態，用 Playwright 攔截 `data/*.json` 的請求呈現。
   - 每個測試結束時檢查：沒有 JS 錯誤、沒有失敗的請求（含連線失敗）、沒有連到本機以外的網址。預期會出錯的測試自己檢查後清空。
   - 用 Playwright 的等待條件，不用固定秒數的等待。
-  - `test_pages.py`：列表、文章頁、標籤頁、搜尋、主題、載入狀態、英文介面與寬度的檢查。`test_acceptance.py`：[pages.md](pages.md) 驗收清單中 `test_pages.py` 沒有涵蓋的項目。
+  - `test_pages.py`：列表、文章頁、標籤頁、搜尋、主題、載入狀態、英文介面與寬度的檢查。`test_acceptance.py`：[pages.md](pages.md) 驗收清單中 `test_pages.py` 沒有涵蓋的項目。`test_themes.py`：各頁面與狀態在 zh／en × 淺色／深色下的文字對比（一般文字至少 4.5:1、大字至少 3:1，停用的控制項除外）與橫向捲軸。
 
 ## 設定
 
