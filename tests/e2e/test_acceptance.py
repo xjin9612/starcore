@@ -96,7 +96,7 @@ def test_recent_count_uses_local_calendar_days(page: Page, base_url: str) -> Non
 
     patch_json(page, "articles", change)
     goto(page, base_url)
-    assert kpi_values(page)[2] == "2篇"
+    assert kpi_values(page)[2] == "2"
 
 
 def test_rating_pips_are_hidden_from_screen_readers(page: Page, base_url: str) -> None:

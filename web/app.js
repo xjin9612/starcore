@@ -186,7 +186,7 @@ function listConditions(r) {
  * ===================================================================== */
 let META = null;
 function renderHeader(meta) {
-  $('#hdrInfo').innerHTML = meta.count ? esc(t('hdr.info', { n: fmt(meta.count), date: '\u0000' })).replace('\u0000', `<time datetime="${esc(meta.latest)}">${esc(meta.latest)}</time>`) : esc(t('hdr.infoEmpty'));
+  $('#hdrInfo').innerHTML = meta.count ? esc(t('hdr.info', { date: '\u0000' })).replace('\u0000', `<time datetime="${esc(meta.latest)}">${esc(meta.latest)}</time>`) : esc(t('hdr.infoEmpty'));
 }
 function renderTabs(route, meta) {
   const cur = route.name === 'tags' ? 'tags' : 'list';
@@ -259,17 +259,16 @@ function sortItems(items, sort) {
 
 // 數字是連到對應列表的連結；0 篇時不做成連結
 function kpisHtml(meta, items) {
-  const unit = t('kpi.unit') ? `<small>${t('kpi.unit')}</small>` : '';
   const list = { tags: [], rating: 'all', recent: false, archived: false, sort: 'new' };
-  const value = (n, withUnit, route, sr) => {
-    const text = fmt(n) + (withUnit ? unit : '');
+  const value = (n, route, sr) => {
+    const text = fmt(n);
     return n ? `<a class="kpi-link" href="${listHash({ ...list, ...route })}">${text}<span class="sr">${sr}</span></a>` : text;
   };
   return `<dl class="kpis" aria-label="${t('kpis.label')}">
-    <div class="kpi"><dt>${t('kpi.count')}</dt><dd>${value(meta.count, true, {}, t('kpi.countLink'))}</dd></div>
-    <div class="kpi"><dt>${t('kpi.must')}</dt><dd class="acc">${value(meta.ratings?.must ?? 0, true, { rating: 'must' }, t('kpi.mustLink'))}</dd></div>
-    <div class="kpi"><dt>${t('kpi.recent')}</dt><dd>${value(items.filter(isRecent).length, true, { recent: true }, t('kpi.recentLink'))}</dd></div>
-    <div class="kpi"><dt>${t('kpi.archived')}</dt><dd class="${meta.archived ? 'warn' : ''}">${value(meta.archived, false, { archived: true }, t('kpi.archivedLink'))}</dd></div>
+    <div class="kpi"><dt>${t('kpi.count')}</dt><dd>${value(meta.count, {}, t('kpi.countLink'))}</dd></div>
+    <div class="kpi"><dt>${t('kpi.must')}</dt><dd class="acc">${value(meta.ratings?.must ?? 0, { rating: 'must' }, t('kpi.mustLink'))}</dd></div>
+    <div class="kpi"><dt>${t('kpi.recent')}</dt><dd>${value(items.filter(isRecent).length, { recent: true }, t('kpi.recentLink'))}</dd></div>
+    <div class="kpi"><dt>${t('kpi.archived')}</dt><dd class="${meta.archived ? 'warn' : ''}">${value(meta.archived, { archived: true }, t('kpi.archivedLink'))}</dd></div>
   </dl>`;
 }
 

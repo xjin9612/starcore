@@ -63,8 +63,8 @@ def test_list_counts(page: Page, base_url: str) -> None:
         ["收藏文章", "必備", "近 30 天新增", "已封存的項目"]
     )
     # 近 30 天：NOW 是 2026-11-25，2026-10-20 的 OpenSRE 與 2025 年的 legacy-sync 不算
-    assert kpi_values(page) == ["10篇", "2篇", "8篇", "1"]
-    assert "共 10 篇" in page.inner_text("#hdrInfo"), "頁首文章數"
+    assert kpi_values(page) == ["10", "2", "8", "1"]
+    assert page.inner_text("#hdrInfo") == "最新 2026-11-24", "頁首只有最新日期"
 
 
 def test_rating_filter(page: Page, base_url: str) -> None:
