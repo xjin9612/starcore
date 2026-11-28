@@ -127,7 +127,7 @@ let lastScrollY = 0;
 let currentRoute = null;
 let prevEntryId = null;
 
-// 列表的篩選寫在網址：#/?tags=react,ai&rating=must&sort=stars（預設值不寫）
+// 列表的篩選寫在網址：#/?tags=react,ai&rating=must&recent=30&archived=1&sort=stars（預設值不寫）
 // 不認得的路徑（含沒有 repo 的 #/a/）視為沒有條件的列表，viewList 再把網址改成 #/。
 function parseRoute(hash = location.hash) {
   const raw = hash.replace(/^#\/?/, '');
@@ -145,6 +145,9 @@ function parseRoute(hash = location.hash) {
     name: 'list',
     tags: [...new Set(tags)],
     rating: q.get('rating') || 'all',
+    // 只認得這兩個值；其他值視為沒有這個條件，viewList 再把網址改回乾淨的寫法
+    recent: q.get('recent') === String(RECENT_DAYS),
+    archived: q.get('archived') === '1',
     sort: SORTS.includes(q.get('sort')) ? q.get('sort') : 'new',
     hash
   };
@@ -153,6 +156,8 @@ function listHash(r) {
   const q = new URLSearchParams();
   if (r.tags.length) q.set('tags', r.tags.join(','));
   if (r.rating !== 'all') q.set('rating', r.rating);
+  if (r.recent) q.set('recent', String(RECENT_DAYS));
+  if (r.archived) q.set('archived', '1');
   if (r.sort !== 'new') q.set('sort', r.sort);
   const s = q.toString().replace(/%2C/g, ',');
   return '#/' + (s ? '?' + s : '');
@@ -168,6 +173,8 @@ function routeLabel(r) {
 function listConditions(r) {
   const parts = [];
   if (r.rating !== 'all' && VOCAB && Object.hasOwn(VOCAB.rating, r.rating)) parts.push(VOCAB.rating[r.rating].name);
+  if (r.recent) parts.push(t('filter.recent'));
+  if (r.archived) parts.push(t('filter.archived'));
   parts.push(...r.tags);
   return parts;
 }
@@ -234,8 +241,12 @@ function skeletonHtml(route) {
  * 頁面
  * ===================================================================== */
 const hasAll = (a, tags) => tags.every(x => a.tags.includes(x));
+const isRecent = a => { const d = daysAgo(a.discovered); return d >= 0 && d < RECENT_DAYS; };
+// 標籤以外的條件：推薦程度、近 30 天、已封存
+const matchesBase = (a, route) => (route.rating === 'all' || a.rating === route.rating)
+  && (!route.recent || isRecent(a)) && (!route.archived || a.repo_meta?.archived === true);
 function filterItems(items, route) {
-  return items.filter(a => (route.rating === 'all' || a.rating === route.rating) && hasAll(a, route.tags));
+  return items.filter(a => matchesBase(a, route) && hasAll(a, route.tags));
 }
 function sortItems(items, sort) {
   const byNew = (a, b) => b.discovered.localeCompare(a.discovered) || a.repo.localeCompare(b.repo);
@@ -244,20 +255,25 @@ function sortItems(items, sort) {
   return [...items].sort(byNew);
 }
 
+// 數字是連到對應列表的連結；0 篇時不做成連結
 function kpisHtml(meta, items) {
-  const recent = items.filter(a => { const d = daysAgo(a.discovered); return d >= 0 && d < RECENT_DAYS; }).length;
   const unit = t('kpi.unit') ? `<small>${t('kpi.unit')}</small>` : '';
+  const list = { tags: [], rating: 'all', recent: false, archived: false, sort: 'new' };
+  const value = (n, withUnit, route, sr) => {
+    const text = fmt(n) + (withUnit ? unit : '');
+    return n ? `<a class="kpi-link" href="${listHash({ ...list, ...route })}">${text}<span class="sr">${sr}</span></a>` : text;
+  };
   return `<dl class="kpis" aria-label="${t('kpis.label')}">
-    <div class="kpi"><dt>${t('kpi.count')}</dt><dd>${fmt(meta.count)}${unit}</dd></div>
-    <div class="kpi"><dt>${t('kpi.must')}</dt><dd class="acc">${fmt(meta.ratings?.must ?? 0)}${unit}</dd></div>
-    <div class="kpi"><dt>${t('kpi.recent')}</dt><dd>${fmt(recent)}${unit}</dd></div>
-    <div class="kpi"><dt>${t('kpi.archived')}</dt><dd class="${meta.archived ? 'warn' : ''}">${fmt(meta.archived)}</dd></div>
+    <div class="kpi"><dt>${t('kpi.count')}</dt><dd>${value(meta.count, true, {}, t('kpi.countLink'))}</dd></div>
+    <div class="kpi"><dt>${t('kpi.must')}</dt><dd class="acc">${value(meta.ratings?.must ?? 0, true, { rating: 'must' }, t('kpi.mustLink'))}</dd></div>
+    <div class="kpi"><dt>${t('kpi.recent')}</dt><dd>${value(items.filter(isRecent).length, true, { recent: true }, t('kpi.recentLink'))}</dd></div>
+    <div class="kpi"><dt>${t('kpi.archived')}</dt><dd class="${meta.archived ? 'warn' : ''}">${value(meta.archived, false, { archived: true }, t('kpi.archivedLink'))}</dd></div>
   </dl>`;
 }
 
 function tagPanelHtml(items, route) {
-  // 計數：在目前的推薦程度與已選標籤之下，再加上這個標籤會剩幾篇
-  const base = items.filter(a => route.rating === 'all' || a.rating === route.rating);
+  // 計數：在目前標籤以外的條件與已選標籤之下，再加上這個標籤會剩幾篇
+  const base = items.filter(a => matchesBase(a, route));
   const cats = VOCAB.categories.map(c => {
     const chips = c.tags.map(x => {
       const on = route.tags.includes(x.tag);
@@ -277,8 +293,13 @@ function filtersHtml(items, route) {
   const seg = ratings.map(r => `<button type="button" data-rating="${esc(r.key)}" aria-pressed="${route.rating === r.key}">${esc(r.name)}</button>`).join('');
   const sorts = SORTS.map(s => `<button type="button" data-sort="${s}" aria-pressed="${route.sort === s}">${t('sort.' + s)}</button>`).join('');
   const open = !!entry().tagPanel;
-  const selected = route.tags.map(tag => `<button type="button" class="sel-tag" data-tag="${esc(tag)}" aria-label="${esc(t('filter.remove', { tag }))}">#${esc(tag)}${ICON.x}</button>`).join('');
-  const clear = route.tags.length || route.rating !== 'all' ? `<button type="button" class="link-btn" data-clear>${t('filter.clear')}</button>` : '';
+  const condNames = { recent: t('filter.recent'), archived: t('filter.archived') };
+  const conds = Object.keys(condNames).filter(k => route[k]).map(k => {
+    const name = condNames[k];
+    return `<button type="button" class="sel-tag" data-cond="${k}" aria-label="${esc(t('filter.removeCond', { name }))}">${esc(name)}${ICON.x}</button>`;
+  }).join('');
+  const selected = conds + route.tags.map(tag => `<button type="button" class="sel-tag" data-tag="${esc(tag)}" aria-label="${esc(t('filter.remove', { tag }))}">#${esc(tag)}${ICON.x}</button>`).join('');
+  const clear = route.tags.length || route.rating !== 'all' || route.recent || route.archived ? `<button type="button" class="link-btn" data-clear>${t('filter.clear')}</button>` : '';
   return `<div class="filters" id="filters">
       <div class="f-group"><span class="f-label" id="fRating">${t('filter.rating')}</span><div class="seg" role="group" aria-labelledby="fRating">${seg}</div></div>
       <div class="f-group"><button type="button" class="tag-btn" data-tagpanel="toggle" aria-expanded="${open}" aria-controls="tagPanel">${ICON.tag}${t('filter.tagsOpen')}${route.tags.length ? `<span class="badge">${route.tags.length}</span>` : ''}</button>
@@ -571,8 +592,10 @@ document.addEventListener('click', e => {
     updateList(r => { r.tags = r.tags.includes(tag) ? r.tags.filter(x => x !== tag) : [...r.tags, tag]; },
       inPanel ? `#tagPanel [data-tag="${CSS.escape(tag)}"]`
         : card ? `.card[data-repo="${CSS.escape(card.dataset.repo)}"] [data-tag="${CSS.escape(tag)}"]` : '[data-tagpanel="toggle"]');
+  } else if (b.dataset.cond) {
+    updateList(r => { r[b.dataset.cond] = false; }, '[data-tagpanel="toggle"]');
   } else if (b.hasAttribute('data-clear')) {
-    updateList(r => { r.tags = []; r.rating = 'all'; }, '[data-rating="all"]');
+    updateList(r => { r.tags = []; r.rating = 'all'; r.recent = false; r.archived = false; }, '[data-rating="all"]');
   } else if (b.dataset.tagpanel) {
     setTagPanel(b.dataset.tagpanel === 'toggle' ? !entry().tagPanel : false);
   } else if (b.hasAttribute('data-back')) {

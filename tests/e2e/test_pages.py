@@ -20,6 +20,7 @@ from tests.e2e.conftest import (
     fail_data,
     goto,
     hold_data,
+    kpi_values,
     loaded,
     patch_json,
 )
@@ -61,7 +62,7 @@ def test_list_counts(page: Page, base_url: str) -> None:
         ["收藏文章", "必備", "近 30 天新增", "已封存的項目"]
     )
     # 近 30 天：NOW 是 2026-11-25，2026-10-20 的 OpenSRE 與 2025 年的 legacy-sync 不算
-    expect(page.locator(".kpi dd")).to_have_text(["10篇", "2篇", "8篇", "1"])
+    assert kpi_values(page) == ["10篇", "2篇", "8篇", "1"]
     assert "共 10 篇" in page.inner_text("#hdrInfo"), "頁首文章數"
 
 
@@ -132,6 +133,8 @@ def test_sort(page: Page, base_url: str) -> None:
         ("#/?rating=constructor", "#/", 10),
         ("#/?tags=__proto__", "#/", 10),
         ("#/?tags=toString,ai", "#/?tags=ai", 7),
+        ("#/?recent=7&archived=yes", "#/", 10),
+        ("#/?recent=30&archived=1&tags=nope", "#/?recent=30&archived=1", 0),
     ],
 )
 def test_invalid_conditions_are_ignored(
@@ -511,3 +514,56 @@ def test_segmented_buttons_are_fully_visible_on_phones(
                 and b["x"] >= box["x"]
                 and b["x"] + b["width"] <= box["x"] + box["width"] + 0.5
             ), f"{button.inner_text()} 完整顯示"
+
+
+@pytest.mark.parametrize(
+    ("index", "hash", "count"),
+    [(0, "#/", 10), (1, "#/?rating=must", 2), (2, "#/?recent=30", 8), (3, "#/?archived=1", 1)],
+)
+def test_kpi_numbers_open_filtered_lists(
+    page: Page, base_url: str, index: int, hash: str, count: int
+) -> None:
+    goto(page, base_url + "#/?tags=python&sort=stars")
+    page.locator(".kpi .kpi-link").nth(index).click()
+    page.wait_for_function(f"location.hash === {hash!r}")
+    loaded(page)
+    expect_cards(page, count)
+    page.go_back()
+    page.wait_for_function("location.hash === '#/?tags=python&sort=stars'")
+
+
+def test_recent_and_archived_filters(page: Page, base_url: str) -> None:
+    goto(page, base_url + "#/?recent=30&tags=ai")
+    expect_cards(page, 6)
+    expect(page.locator(".summary-line")).to_have_text("近 30 天・ai・共 6 篇")
+    expect(page.locator('[data-cond="recent"]')).to_have_attribute(
+        "aria-label", "移除條件：近 30 天"
+    )
+    page.click('[data-rating="rec"]')
+    page.wait_for_function("location.hash === '#/?tags=ai&rating=rec&recent=30'")
+    expect_cards(page, 2)
+    page.click('[data-cond="recent"]')
+    page.wait_for_function("location.hash === '#/?tags=ai&rating=rec'")
+    expect_cards(page, 2)
+    goto(page, base_url + "#/?archived=1")
+    expect(page.locator("#view .card .name")).to_have_text(["legacy-sync（示意：已封存）"])
+    page.locator("#view .card .name a").click()
+    expect(page.locator(".back")).to_have_text("返回收藏文章（已封存）")
+    page.click(".back")
+    page.wait_for_function("location.hash === '#/?archived=1'")
+    page.click("[data-clear]")
+    page.wait_for_function("location.hash === '#/'")
+    expect_cards(page, 10)
+
+
+def test_tag_panel_counts_respect_recent_filter(page: Page, base_url: str) -> None:
+    goto(page, base_url + "#/?recent=30")
+    page.click('[data-tagpanel="toggle"]')
+    expect(page.locator('#tagPanel [data-tag="ai"] .n')).to_have_text("6")
+    expect(page.locator('#tagPanel [data-tag="golang"]')).to_be_disabled()
+
+
+def test_kpi_zero_is_not_a_link(page: Page, server_url: str) -> None:
+    goto(page, server_url + "empty-zh/#/")
+    expect(page.locator(".kpi dd")).to_have_count(4)
+    expect(page.locator(".kpi .kpi-link")).to_have_count(0)

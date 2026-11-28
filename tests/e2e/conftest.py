@@ -247,6 +247,19 @@ def loaded(page: Page) -> None:
     page.wait_for_load_state("networkidle")
 
 
+KPI_JS = """() => [...document.querySelectorAll('.kpi dd')].map(d => {
+  const c = d.cloneNode(true);
+  c.querySelectorAll('.sr').forEach(e => e.remove());
+  return c.textContent.trim();
+})"""
+
+
+def kpi_values(page: Page) -> list[str]:
+    """數字列畫面上看得到的值（不含只給螢幕閱讀器的連結說明）。"""
+    expect(page.locator(".kpi dd").first).to_be_visible()
+    return list(page.evaluate(KPI_JS))
+
+
 def cards(page: Page) -> int:
     return page.locator("#view .grid > li").count()
 

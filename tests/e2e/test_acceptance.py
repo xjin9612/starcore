@@ -20,6 +20,7 @@ from tests.e2e.conftest import (
     fail_data,
     goto,
     hold_data,
+    kpi_values,
     loaded,
     patch_json,
 )
@@ -95,7 +96,7 @@ def test_recent_count_uses_local_calendar_days(page: Page, base_url: str) -> Non
 
     patch_json(page, "articles", change)
     goto(page, base_url)
-    expect(page.locator(".kpi dd").nth(2)).to_have_text("2篇")
+    assert kpi_values(page)[2] == "2篇"
 
 
 def test_rating_pips_are_hidden_from_screen_readers(page: Page, base_url: str) -> None:
@@ -288,7 +289,8 @@ def test_archived_and_trending_flags(page: Page, base_url: str) -> None:
     expect(card(page, "legacy-sync").locator(".flag.archived")).to_have_text("已封存")
     expect(card(page, "superpowers").locator(".flag.trending")).to_have_text("今日上榜")
     expect(card(page, "NGINX").locator(".flag")).to_have_count(0)
-    expect(page.locator(".kpi dd.warn")).to_have_text("1")
+    expect(page.locator(".kpi dd.warn")).to_be_visible()
+    assert kpi_values(page)[3] == "1"
     goto(page, base_url + "#/a/example-org/legacy-sync")
     expect(page.locator(".a-badges .flag.archived")).to_be_visible()
     expect(page.locator(".repo-card dd.warn")).to_have_text("已封存")
