@@ -1,4 +1,12 @@
 {
+ "AppFlowy-IO/AppFlowy": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:31:31+00:00",
+  "language": "Dart",
+  "license": "AGPL-3.0",
+  "pushed_at": "2026-11-15",
+  "stars": 79703
+ },
  "Billionmail/BillionMail": {
   "archived": false,
   "fetched_at": "2026-11-28T11:20:47+00:00",
@@ -102,6 +110,14 @@
   "license": null,
   "pushed_at": "2026-11-19",
   "stars": 566106
+ },
+ "dani-garcia/vaultwarden": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:31:31+00:00",
+  "language": "Rust",
+  "license": "AGPL-3.0",
+  "pushed_at": "2026-11-26",
+  "stars": 71761
  },
  "donutbrowser/donutbrowser": {
   "archived": false,
@@ -247,6 +263,14 @@
   "pushed_at": "2026-11-27",
   "stars": 9809
  },
+ "n8n-io/n8n": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:31:31+00:00",
+  "language": "TypeScript",
+  "license": null,
+  "pushed_at": "2026-11-28",
+  "stars": 212356
+ },
  "netbirdio/netbird": {
   "archived": false,
   "fetched_at": "2026-11-28T11:20:47+00:00",
@@ -279,6 +303,14 @@
   "pushed_at": "2026-11-28",
   "stars": 188367
  },
+ "openai/whisper": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:31:31+00:00",
+  "language": "Python",
+  "license": "MIT",
+  "pushed_at": "2026-09-01",
+  "stars": 113635
+ },
  "penpot/penpot": {
   "archived": false,
   "fetched_at": "2026-11-28T11:20:47+00:00",
@@ -302,5 +334,13 @@
   "license": "AGPL-3.0",
   "pushed_at": "2026-11-28",
   "stars": 13369
+ },
+ "yt-dlp/yt-dlp": {
+  "archived": false,
+  "fetched_at": "2026-11-28T15:31:31+00:00",
+  "language": "Python",
+  "license": "Unlicense",
+  "pushed_at": "2026-11-25",
+  "stars": 211336
  }
 }
