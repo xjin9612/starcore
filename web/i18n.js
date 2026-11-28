@@ -36,7 +36,6 @@ window.I18N = {
     'kpi.archived': '已封存的項目',
     'kpi.unit': '篇',
     'list.title': '收藏文章',
-    'list.desc': '作者整理的 GitHub 項目評測，附推薦程度與標籤',
     'list.label': '文章清單',
     'filter.rating': '推薦程度',
     'filter.all': '全部',
@@ -105,7 +104,7 @@ window.I18N = {
     'live.loading': '載入中',
     'live.loaded': '已載入',
     'live.failed': '資料讀取失敗',
-    'foot.note': '作者整理的 GitHub 項目評測；repo 資訊每日更新。',
+    'foot.note': 'GitHub 項目評測與收藏；repo 資訊每日更新。',
     'foot.starstrata': 'starstrata：每日 GitHub 趨勢',
     'foot.github': '（GitHub，另開分頁）'
   },
@@ -142,7 +141,6 @@ window.I18N = {
     'kpi.archived': 'Archived repos',
     'kpi.unit': '',
     'list.title': 'Articles',
-    'list.desc': 'GitHub projects reviewed by the author, with ratings and tags',
     'list.label': 'Article list',
     'filter.rating': 'Rating',
     'filter.all': 'All',
@@ -211,7 +209,7 @@ window.I18N = {
     'live.loading': 'Loading',
     'live.loaded': 'Loaded',
     'live.failed': "Couldn't load the data",
-    'foot.note': 'GitHub projects reviewed by the author; repo data is refreshed daily.',
+    'foot.note': 'GitHub project reviews and picks; repo data is refreshed daily.',
     'foot.starstrata': 'starstrata: daily GitHub trends',
     'foot.github': ' (GitHub, opens in a new tab)'
   }

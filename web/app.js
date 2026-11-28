@@ -293,7 +293,7 @@ async function viewList(route, meta, all) {
   if (route.rating !== 'all' && !Object.hasOwn(VOCAB.rating, route.rating)) route.rating = 'all';
   // 讀取資料期間網址已換成別頁時不改
   if (location.hash === route.hash && listHash(route) !== route.hash) history.replaceState(history.state, '', listHash(route));
-  const head = `<div class="view-head"><h2 tabindex="-1">${t('list.title')}</h2><p>${t('list.desc')}</p></div>`;
+  const head = `<div class="view-head"><h2 tabindex="-1">${t('list.title')}</h2></div>`;
   if (!all.length) return kpisHtml(meta, all) + head + emptyHtml('quiet', t('empty.zero'), t('empty.zeroText'));
   const list = sortItems(filterItems(all, route), route.sort);
   const cond = listConditions(route);
