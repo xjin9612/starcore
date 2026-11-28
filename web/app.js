@@ -378,22 +378,30 @@ async function viewArticle(route, meta, all) {
 
 /* ===== 目錄：捲動時標出目前所在的段落 ===== */
 let tocObserver = null;
+let syncToc = null;
 function watchToc() {
   tocObserver?.disconnect();
+  syncToc = null;
   const links = [...document.querySelectorAll('[data-toc]')];
   if (!links.length) return;
+  const ids = links.map(l => l.dataset.toc);
   const visible = new Map();
+  const mark = cur => { if (cur) links.forEach(l => l.setAttribute('aria-current', String(l.dataset.toc === cur))); };
   // 判斷範圍是吸頂列下緣，到其下可見高度的前 40%
   const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-h')) || 80;
   const bottom = Math.round((innerHeight - top) * 0.6);
   tocObserver = new IntersectionObserver(es => {
     es.forEach(e => visible.set(e.target.id, e.isIntersecting));
-    const ids = links.map(l => l.dataset.toc);
-    const cur = ids.find(id => visible.get(id)) || null;
-    if (cur) links.forEach(l => l.setAttribute('aria-current', String(l.dataset.toc === cur)));
+    if (!atPageBottom()) mark(ids.find(id => visible.get(id)));
   }, { rootMargin: `-${top}px 0px -${bottom}px 0px` });
-  links.forEach(l => { const h = document.getElementById(l.dataset.toc); if (h) tocObserver.observe(h); });
+  ids.forEach(id => { const h = document.getElementById(id); if (h) tocObserver.observe(h); });
+  // 捲到頁底時，最後幾段太短，標題到不了判斷範圍：改標標題已進入畫面的最後一段
+  syncToc = () => {
+    if (!atPageBottom()) return;
+    mark(ids.filter(id => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight).at(-1));
+  };
 }
+const atPageBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
 
 /* =====================================================================
  * 繪製流程
@@ -513,7 +521,7 @@ $('.skip').addEventListener('click', e => { e.preventDefault(); $('#main').focus
 let scrollTick = false;
 window.addEventListener('scroll', () => {
   lastScrollY = window.scrollY;
-  if (!scrollTick) { scrollTick = true; requestAnimationFrame(() => { scrollTick = false; updateStuck(); }); }
+  if (!scrollTick) { scrollTick = true; requestAnimationFrame(() => { scrollTick = false; updateStuck(); syncToc?.(); }); }
 }, { passive: true });
 
 window.addEventListener('hashchange', e => {

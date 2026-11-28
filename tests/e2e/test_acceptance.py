@@ -240,6 +240,17 @@ def test_toc_marks_current_section(open_page: OpenPage, base_url: str) -> None:
     expect(page.locator('.toc a[aria-current="true"]')).to_have_count(1)
 
 
+@pytest.mark.parametrize("height", [700, 1200])
+def test_toc_marks_last_section_at_page_bottom(
+    open_page: OpenPage, base_url: str, height: int
+) -> None:
+    page = open_page(1440, height)
+    goto(page, base_url + "#/a/nginx/nginx")
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    expect(page.locator(".toc a").last).to_have_attribute("aria-current", "true")
+    expect(page.locator('.toc a[aria-current="true"]')).to_have_count(1)
+
+
 def test_repo_card_states(page: Page, base_url: str) -> None:
     goto(page, base_url + "#/a/obra/superpowers")
     rows = dict(
