@@ -4,112 +4,110 @@
 
 <h1 align="center">starcore</h1>
 
-<p align="center">English | <a href="README.zh-TW.md">繁體中文</a></p>
-
 <p align="center">
   <a href="https://github.com/xjin9612/starcore/actions/workflows/ci.yml"><img src="https://github.com/xjin9612/starcore/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
 </p>
 
-starcore is a collection of reviews of GitHub projects worth keeping. Each article covers one repo with a rating, tags and notes, so you can look it up later when you need something similar. It belongs to the same family as [starstrata](https://github.com/xjin9612/starstrata) (daily GitHub trends).
+starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一個 repo，附推薦程度、標籤與評語，日後需要類似功能時有依據可查。它和 [starstrata](https://github.com/xjin9612/starstrata)（每日 GitHub 趨勢）是同一個家族。
 
-**Site: <https://xjin9612.github.io/starcore/>** (interface in Traditional Chinese; articles are written in Traditional Chinese)
+**網站：<https://xjin9612.github.io/starcore/>**（介面與文章皆為繁體中文）
 
-- Article list with four rating levels, tag intersection filters, search and three sort orders; a tag overview; article pages with a table of contents, a repo info card and related articles.
-- Repo info (stars, language, license, last push, archived) is fetched from GitHub every day and committed to `repo_meta.json`, so numbers never go stale inside articles.
-- Articles that starstrata tracks link to its repo page, and repos on today's starstrata Trending boards are flagged.
-- A Telegram message for every new article. The interface is available in Traditional Chinese or English, with light and dark themes.
-- Runs entirely on GitHub Actions and GitHub Pages: no server.
+- 文章列表：四級推薦程度、標籤交集篩選、搜尋、三種排序；標籤總覽；文章頁有目錄、repo 資訊卡與相關文章。
+- repo 資訊（star、語言、授權、最後 push、是否封存）每天從 GitHub 抓取並 commit 到 `repo_meta.json`，文章裡不寫會過期的數字。
+- starstrata 有追蹤的文章附上它的 repo 頁連結；今天在 starstrata Trending 榜上的 repo 標示「今日上榜」。
+- 每篇新文章發一則 Telegram 訊息。介面可選繁體中文或英文，有淺色與深色主題。
+- 全部在 GitHub Actions 與 GitHub Pages 上執行，不需要伺服器。
 
-## Writing an article
+## 撰寫文章
 
-1. Give the repo link to Claude with the [`starcore-article` skill](skills/starcore-article/SKILL.md). The skill fixes the front matter fields, the seven-section outline and the tag vocabulary.
-2. Review the result and save it as `articles/<owner>/<name>.md`, keeping the owner and name exactly as on GitHub.
-3. Push to `main`. The build validates every field; an invalid article fails CI with every error listed, and nothing is deployed.
+1. 把 repo 連結交給載入 [`starcore-article` skill](skills/starcore-article/SKILL.md) 的 Claude。skill 規定檔頭欄位、七段大綱與標籤詞彙。
+2. 審過內容後存成 `articles/<owner>/<name>.md`，owner 與 name 照 GitHub 原樣。
+3. push 到 `main`。建置時驗證每個欄位；文章有錯誤時 CI 失敗並列出每個錯誤，不會部署。
 
-The ratings, sources and tags come from `tags.toml`, the single source of truth. After changing it, run `uv run python tools/sync_skill.py` to update the skill, then upload the new `SKILL.md` to claude.ai. CI fails when the two differ.
+推薦程度、來源與標籤的唯一來源是 `tags.toml`。修改後執行 `uv run python tools/sync_skill.py` 更新 skill，再把新的 `SKILL.md` 上傳到 claude.ai。兩者不一致時 CI 失敗。
 
-## Deploy your own
+## 部署自己的版本
 
-1. Fork this repo and keep it public. If the Actions tab asks you to enable workflows, enable them.
-2. Delete the articles in `articles/` (they are the original author's reviews) and empty `repo_meta.json` to `{}`.
-3. In `config.toml`, set `site.url` to `https://<your-user>.github.io/<repo>/`, or to `""` to omit article links in Telegram and the page URL and image in the share preview tags. Set `site.locale` to `en` for an English interface. Set `starstrata.url` to the starstrata site to read, or to `""` to skip it. The footer link to the GitHub project is filled in automatically.
-4. In Settings → Pages → Build and deployment, set Source to **GitHub Actions**.
-5. The `Site` workflow commits `repo_meta.json` to `main` as `github-actions[bot]`. If a ruleset protects `main`, allow that push, for example by not requiring pull requests for it.
-6. Optional: set up [Telegram](#telegram).
+1. Fork 這個 repo 並保持公開。Actions 分頁要求啟用 workflow 時，選擇啟用。
+2. 刪除 `articles/` 裡的文章（原作者的評測），並把 `repo_meta.json` 清成 `{}`。
+3. 在 `config.toml` 把 `site.url` 設成 `https://<你的帳號>.github.io/<repo>/`；設成 `""` 時 Telegram 訊息不附文章連結，分享標籤也不附網址與圖片。`site.locale` 設成 `en` 可改用英文介面。`starstrata.url` 設成要讀取的 starstrata 網站，設成 `""` 則不讀取。頁尾的 GitHub 專案連結會自動填入。
+4. 在 Settings → Pages → Build and deployment，把 Source 設成 **GitHub Actions**。
+5. `Site` workflow 會以 `github-actions[bot]` 把 `repo_meta.json` commit 到 `main`。若 `main` 有 ruleset 保護，要允許這個 push，例如不要求它走 pull request。
+6. 選用：設定 [Telegram](#telegram)。
 
-The `Site` workflow runs on every push to `main`, every day at 23:41 UTC (07:41 in `Asia/Taipei`), and on demand from the Actions tab. GitHub may [delay scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) under high load. Each run:
+`Site` workflow 在每次 push 到 `main`、每天 UTC 23:41（`Asia/Taipei` 07:41）執行，也可以在 Actions 分頁手動執行。GitHub 負載高時會[延後排程的執行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。每次執行：
 
-- runs the linters and unit tests, and stops if they fail;
-- fetches repo info and commits `repo_meta.json` (on a push, only for new articles);
-- builds the site and deploys it to GitHub Pages;
-- on a push, sends a Telegram message for each new article.
+- 執行靜態檢查與單元測試，失敗時停止；
+- 抓取 repo 資訊並 commit `repo_meta.json`（push 時只查新文章）；
+- 建置網站並部署到 GitHub Pages；
+- push 時，每篇新文章發一則 Telegram 訊息。
 
 ## Telegram
 
-Create these in Settings → Secrets and variables → Actions:
+在 Settings → Secrets and variables → Actions 建立：
 
-| Name | Kind | Purpose |
+| 名稱 | 種類 | 用途 |
 |---|---|---|
-| `TELEGRAM_BOT_TOKEN` | Secret | Bot token from [@BotFather](https://t.me/BotFather) |
-| `TELEGRAM_CHAT_ID` | Secret | Chat that receives the messages |
-| `TELEGRAM_THREAD_ID` | Variable | Optional. Topic ID in a group with Topics enabled |
+| `TELEGRAM_BOT_TOKEN` | Secret | 向 [@BotFather](https://t.me/BotFather) 取得的 bot token |
+| `TELEGRAM_CHAT_ID` | Secret | 接收訊息的聊天 |
+| `TELEGRAM_THREAD_ID` | Variable | 選用。開啟 Topics 的群組裡的主題 ID |
 
-Without the two secrets, no messages are sent. Without `TELEGRAM_THREAD_ID`, messages go to General. Any value that is not a positive integer makes `notify` exit with code `2` without sending anything, even when the secrets are not set. The [starstrata README](https://github.com/xjin9612/starstrata#telegram) shows how to find the chat ID and topic ID.
+沒有兩個 secret 時不發送。沒有 `TELEGRAM_THREAD_ID` 時發到 General。值不是正整數時，即使沒有設定 secrets，`notify` 也以結束碼 `2` 結束，不發送任何訊息。查詢 chat ID 與主題 ID 的方法見 [starstrata 的 README](https://github.com/xjin9612/starstrata/blob/main/README.zh-TW.md#telegram)。
 
-Editing an existing article does not send a message.
+修改既有文章不發訊息。
 
-## Configuration
+## 設定
 
-`config.toml` has a comment on every key. Unknown keys and invalid values stop the run with exit code `2`.
+`config.toml` 每個鍵都有註解。未知的鍵與不合法的值會讓執行以結束碼 `2` 停止。
 
-| Key | Controls |
+| 鍵 | 控制 |
 |---|---|
-| `site.locale` | Interface language: `zh-TW` or `en` |
-| `site.timezone` | Time zone for times shown on the site |
-| `site.url` | Site URL for share tags and Telegram links |
-| `starstrata.url` | starstrata site to read tracking and Trending data from |
+| `site.locale` | 介面語言：`zh-TW` 或 `en` |
+| `site.timezone` | 網站顯示時間用的時區 |
+| `site.url` | 分享標籤與 Telegram 連結用的網站網址 |
+| `starstrata.url` | 讀取追蹤與 Trending 資料的 starstrata 網站 |
 
-The run time is the `cron` line in `.github/workflows/site.yml`.
+執行時間是 `.github/workflows/site.yml` 的 `cron` 那一行。
 
-## Running locally
+## 在本機執行
 
-Install Python 3.14 and [uv](https://docs.astral.sh/uv/), then:
+安裝 Python 3.14 與 [uv](https://docs.astral.sh/uv/)，再執行：
 
 ```sh
 uv sync --locked
-uv run starcore site                          # validate articles and build the site into _site/
-python3 -m http.server -d _site 8000          # preview at http://localhost:8000
-GITHUB_TOKEN=<token> uv run starcore meta     # fetch repo info into repo_meta.json
+uv run starcore site                          # 驗證文章並把網站建置到 _site/
+python3 -m http.server -d _site 8000          # 在 http://localhost:8000 預覽
+GITHUB_TOKEN=<token> uv run starcore meta     # 抓取 repo 資訊寫入 repo_meta.json
 ```
 
-`starcore notify --before <commit> --after <commit>` sends messages for articles added between two commits and needs `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
+`starcore notify --before <commit> --after <commit>` 發送兩個 commit 之間新增文章的訊息，需要 `TELEGRAM_BOT_TOKEN` 與 `TELEGRAM_CHAT_ID`。
 
-| Exit code | Meaning |
+| 結束碼 | 意義 |
 |---|---|
-| `0` | Success |
-| `1` | Some repos could not be fetched (the others are saved), or some Telegram messages failed (the others are sent) |
-| `2` | Invalid settings, `tags.toml`, `repo_meta.json`, articles or environment variable, an output directory that cannot be replaced, or a git error in `notify`; nothing was written |
+| `0` | 成功 |
+| `1` | 部分 repo 查詢失敗（其他照常寫入），或部分 Telegram 訊息發送失敗（其他照常發送） |
+| `2` | 設定、`tags.toml`、`repo_meta.json`、文章或環境變數有錯誤，輸出目錄不能取代，或 `notify` 的 git 錯誤；沒有寫入任何東西 |
 
-## Privacy and security
+## 隱私與安全
 
-- Tokens: the workflows use the `GITHUB_TOKEN` that GitHub Actions provides, and read the Telegram bot token and chat ID from repo secrets. Tokens are never written to logs or error messages.
-- Public data: the site, the articles and `repo_meta.json` are public. The build also reads starstrata's published data files.
-- Permissions: workflows can only read the repo by default. The `meta` job can write contents, to commit `repo_meta.json`. The `deploy` job can write Pages and request an OIDC token, as GitHub Pages deployment requires.
-- In the browser: the site loads nothing from other hosts and has no analytics. It keeps the theme choice in `localStorage` and the page state in `sessionStorage`.
+- token：workflow 使用 GitHub Actions 提供的 `GITHUB_TOKEN`，Telegram 的 bot token 與 chat ID 從 repo secrets 讀取。token 不會寫進 log 或錯誤訊息。
+- 公開的資料：網站、文章與 `repo_meta.json` 都是公開的。建置時也會讀取 starstrata 公開的資料檔。
+- 權限：workflow 預設只能讀取 repo。`meta` job 可以寫入內容，用來 commit `repo_meta.json`。`deploy` job 可以寫入 Pages 並取得 OIDC token，這是 GitHub Pages 部署的要求。
+- 瀏覽器端：網站不從其他主機載入任何東西，也沒有分析工具。主題選擇存在 `localStorage`，頁面狀態存在 `sessionStorage`。
 
-## Known limitations
+## 已知限制
 
-- In a public repo, GitHub [disables scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without repository activity. If the schedule stops, enable the workflow again from the Actions tab.
-- Repo info is refreshed once a day, and on a push only for new articles.
-- Articles are written in Traditional Chinese whatever `site.locale` is, and cannot contain images.
-- If a push fails to build, its new articles are not announced, and the push that fixes it does not announce them either. Re-running a workflow sends the messages again.
-- Moving an article while rewriting most of it counts as a new article and sends a message.
+- 公開 repo 連續 60 天沒有活動時，GitHub 會[停用排程](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。排程停止時，到 Actions 分頁重新啟用。
+- repo 資訊一天更新一次；push 時只查新文章。
+- 只支援繁體中文寫作：文章、文章 skill、欄位值（例如 `rating: 推薦`）與命令列訊息都是繁體中文，`site.locale` 只切換網站介面。內文不能放圖片。
+- push 建置失敗時，那次新增的文章不發訊息，修正後的 push 也不會補發。重跑 workflow 會重複發送。
+- 搬移文章時同時大幅改寫，會被當成新文章並發送訊息。
 
-## Development
+## 開發
 
-Development setup, tests and the data formats are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (Traditional Chinese).
+開發環境、測試與資料格式見 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-## License
+## 授權
 
 [MIT](LICENSE)
