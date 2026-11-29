@@ -216,7 +216,9 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - 兩個檔案各自處理。讀不到（連線失敗、HTTP 錯誤、不是 JSON、格式不符）時記警告，對應的欄位全部是 `false`，建置照常完成。5xx 與連線錯誤最多嘗試 3 次。
 - `starstrata.url` 是空字串時不讀取，兩個欄位都是 `false`。
 - `starcore site --starstrata-index <檔案> --starstrata-trending <檔案>` 改讀本機檔案，測試與離線建置用。
-- starstrata 那邊：作者短評（`notes.toml`）的 `article` 填 starcore 的文章網址即可連回來，不需要改 starstrata 的程式。
+- starstrata 建置時讀本站的 `data/articles.json`（`repo`、`rating`）與 `data/tags.json`（`ratings` 的 `key`、`label`、`label_en`），在 repo 詳細頁附上推薦程度與文章連結。這幾個欄位是給 starstrata 的公開介面，改名或改格式時要同步改 starstrata 的 `src/starstrata/starcore.py`。
+- 文章網址的格式 `#/a/<owner>/<name>` 也在這個介面裡，改路由時一樣要同步。
+- starstrata 的 `notes.toml` 的 `article` 只用於 starcore 以外的文章。
 
 ## 網站
 
