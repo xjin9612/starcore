@@ -115,8 +115,8 @@ def test_missing_repo_meta_is_marked(tmp_path: Path, vocab: Vocab) -> None:
         (("discovered: 2026-11-25", "discovered: 2026/11/25"), "discovered 不是 YYYY-MM-DD"),
         (("discovered: 2026-11-25", "discovered: 20261125"), "discovered 不是 YYYY-MM-DD"),
         (("discovered: 2026-11-25", "discovered: 2026-02-30"), "discovered 不是 YYYY-MM-DD"),
-        (("summary: 一句話", "summary: " + "字" * 61), "summary 超過 60 字"),
-        (("title: Demo", "title: " + "字" * 101), "title 超過 100 字"),
+        (("summary: 一句話", "summary: " + "字" * 61), "summary 超過 60 字元"),
+        (("title: Demo", "title: " + "字" * 101), "title 超過 100 字元"),
         (("title: Demo", "title: C # 入門"), "title 不能含「空白 + #」"),
         (("summary: 一句話", "summary: 用 # 開頭"), "summary 不能含「空白 + #」"),
         (

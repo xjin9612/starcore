@@ -22,6 +22,10 @@ TAGS = ROOT / "tags.toml"
 SKILL = ROOT / "skills" / "starcore-article" / "SKILL.md"
 # 專案狀態分類的 key；它的標籤只在項目還不穩定時才加。
 STATUS = "status"
+# 項目類型分類的 key，用在「組合」規則。
+TYPE = "type"
+# 只有作者能判斷的標籤（個人喜好、親自驗證），寫文章的 agent 不能自己加。
+OWNER_ONLY = ("favorites", "tested")
 
 
 def cell(text: str) -> str:
@@ -34,15 +38,21 @@ def blocks(vocab: Vocab) -> dict[str, str]:
     r += [f"| {cell(x.label)} | {cell(x.desc)} |" for x in vocab.ratings]
     labels = "、".join(x.label for x in vocab.sources)
     s = ["## 來源", "", f"欄位 `source` 擇一：{labels}。"]
+    required = "」或「".join(vocab.required_labels)
     rules = [
-        f"每篇至少包含一個「{'」或「'.join(vocab.required_labels)}」標籤。",
+        f"每篇至少包含一個「{required}」標籤。",
         f"每篇 {TAGS_MIN} 到 {TAGS_MAX} 個標籤。",
-        "組合：技術類別 + 項目類型 + 其他（選填）。",
     ]
+    kind = next((c for c in vocab.categories if c.key == TYPE), None)
+    combo = [f"「{required}」"] + ([f"「{kind.label}」"] if kind is not None else [])
+    rules.append(f"組合：{' + '.join(combo)} + 其他（選填）。")
     status = next((c for c in vocab.categories if c.key == STATUS), None)
     if status is not None:
         rules.append(f"還不穩定時才加「{status.label}」標籤；穩定可用的項目不加。")
     rules.append("「今日上榜」與「已封存」由網站自動判斷，不要寫進 tags。")
+    owner_only = [f"`{t}`" for t in OWNER_ONLY if vocab.category_of(t) is not None]
+    if owner_only:
+        rules.append(f"{'、'.join(owner_only)} 只在使用者明確指定時才加。")
     t = ["## Tag 總綱", "", "### 規則（必須遵守）", ""]
     t += [f"{i}. {rule}" for i, rule in enumerate(rules, start=1)]
     for c in vocab.categories:

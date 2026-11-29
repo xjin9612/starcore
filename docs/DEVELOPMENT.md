@@ -154,8 +154,8 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 
 | 欄位 | 必填 | 規則 |
 |---|---|---|
-| `title` | 是 | 項目名稱，100 字以內 |
-| `summary` | 是 | 一句話，60 字以內，顯示在收藏文章頁的卡片與列表 |
+| `title` | 是 | 項目名稱，100 字元以內 |
+| `summary` | 是 | 一句話，60 字元以內，顯示在收藏文章頁的卡片與列表 |
 | `discovered` | 是 | `YYYY-MM-DD` |
 | `repo` | 是 | `owner/name`，必須與檔案路徑 `articles/<owner>/<name>.md` 完全相同 |
 | `tags` | 是 | `[a, b, c]`，3 到 5 個，只能用 `tags.toml` 的標籤，至少一個來自 `required` 分類（程式語言 & 框架），不可重複 |
@@ -280,7 +280,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - 訊息之間間隔 3 秒（`MESSAGE_INTERVAL_SECONDS`），每個分段與發送失敗的訊息都算一則，第一則之前不等待。Telegram 對同一群組約每分鐘 20 則（[Bot FAQ](https://core.telegram.org/bots/faq#my-bot-is-hitting-limits-how-do-i-avoid-this)）。
 - `notify` job 的時限是 10 分鐘；間隔 3 秒時，一次 push 發得完的訊息少於 200 則。
 - 單則訊息超過 4096 字元時依行分段發送。每則最多嘗試 3 次：連線錯誤與 5xx 間隔 1、2 秒重試；429 且 `retry_after` 是 0 到 60 的整數時等待後重試。
-- `title` 最多 100 字、`summary` 最多 60 字，通知訊息不會超過 4096 字元。分段時的硬切不避開 HTML 標籤與 entity。
+- `title` 最多 100 字元、`summary` 最多 60 字元，通知訊息不會超過 4096 字元。分段時的硬切不避開 HTML 標籤與 entity。
 - `sendMessage` 不是冪等操作：Telegram 已收下但回應失敗時，重試會重複發送。
 - bot token 在請求網址裡，例外訊息與 log 不帶網址。
 - bot token、群組 id 放在 repo secrets：`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`。未設定時略過發送，結束碼 `0`。

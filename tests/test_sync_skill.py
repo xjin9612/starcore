@@ -67,6 +67,21 @@ def test_status_rule_is_omitted_without_status_category(sync: ModuleType) -> Non
     assert "還不穩定時才加" not in new and "4. 「今日上榜」與「已封存」" in new
 
 
+def test_rules_name_categories_and_owner_only_tags(sync: ModuleType) -> None:
+    vocab = load_vocab(ROOT / "tags.toml")
+    new = sync.render(BLOCKS, vocab)
+    assert "3. 組合：「程式語言 & 框架」 + 「項目類型」 + 其他（選填）。" in new
+    assert "6. `favorites`、`tested` 只在使用者明確指定時才加。" in new
+    kept = tuple(
+        dataclasses.replace(c, tags=tuple(t for t in c.tags if t.tag != "tested"))
+        for c in vocab.categories
+        if c.key != "type"
+    )
+    new = sync.render(BLOCKS, dataclasses.replace(vocab, categories=kept))
+    assert "3. 組合：「程式語言 & 框架」 + 其他（選填）。" in new
+    assert "6. `favorites` 只在使用者明確指定時才加。" in new and "`tested` 只在" not in new
+
+
 @pytest.fixture
 def workspace(tmp_path: Path, sync: ModuleType, monkeypatch: pytest.MonkeyPatch) -> Path:
     shutil.copyfile(ROOT / "tags.toml", tmp_path / "tags.toml")

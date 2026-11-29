@@ -118,9 +118,9 @@ def validate(fields: dict[str, FieldValue], path_repo: str, vocab: Vocab, body: 
         except ValueError:
             errors.append(f"discovered 不是 YYYY-MM-DD：{discovered}")
     if len(scalar.get("title", "")) > TITLE_MAX:
-        errors.append(f"title 超過 {TITLE_MAX} 字")
+        errors.append(f"title 超過 {TITLE_MAX} 字元")
     if len(scalar.get("summary", "")) > SUMMARY_MAX:
-        errors.append(f"summary 超過 {SUMMARY_MAX} 字")
+        errors.append(f"summary 超過 {SUMMARY_MAX} 字元")
     errors += [f"內文不支援圖片：{src}" for src in images(body)]
 
     raw_tags = fields.get("tags") or []
