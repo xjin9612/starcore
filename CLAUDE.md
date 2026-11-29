@@ -6,5 +6,5 @@ GitHub 項目評測文章站：把作者審過的文章建置成靜態網站，�
 
 - 使用者文件是 `README.md`，只寫繁體中文。
 - `docs/` 底下只寫繁體中文。
-- `articles/` 是作者的文章，不替作者新增或改寫。測試用的示意文章在 `tests/fixtures/articles/`。
+- `articles/` 是作者的文章：只在使用者要求時，依 `skills/starcore-article/SKILL.md` 新增或改寫；沒被要求不動。測試用的示意文章在 `tests/fixtures/articles/`。
 - 改了 `tags.toml` 後執行 `tools/sync_skill.py`；SKILL.md 的 sync 區塊不手改。
