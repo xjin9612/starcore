@@ -90,7 +90,7 @@ def article(
         "",
         scores(score_rows),
         "",
-        f"**推薦指數**：{meta['rating']}。{rating_why}",
+        f"**推薦程度**：{meta['rating']}。{rating_why}",
         "",
         f"**適合對象**：{audience}",
         "",

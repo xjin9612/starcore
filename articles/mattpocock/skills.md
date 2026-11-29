@@ -93,7 +93,7 @@ source: 其他
 | 社群活躍度 | 4 | 作者持續更新、發版；外部貢獻少 |
 | 長期前景 | 4 | 作者每天在用並持續改進；改動頻繁，無效果評測 |
 
-- **推薦指數**：推薦。少數把工程紀律寫成可執行流程的 skill 集合，就算不採用整套，`diagnosing-bugs`、`codebase-design`、`writing-for-agents` 也值得直接讀；要整套導入，得先接受它的 issue tracker 與詞彙表慣例。
+- **推薦程度**：推薦。少數把工程紀律寫成可執行流程的 skill 集合，就算不採用整套，`diagnosing-bugs`、`codebase-design`、`writing-for-agents` 也值得直接讀；要整套導入，得先接受它的 issue tracker 與詞彙表慣例。
 - **適合對象**：用 coding agent 做正式開發、重視測試與設計的工程師，以及在寫 skill 或 agent 指令檔的人。
 
 ## 🔗 參考來源

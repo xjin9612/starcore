@@ -86,7 +86,7 @@ Effective HTML 是 Plannotator 團隊整理的 Agent Skill 集，教 AI agent �
 | 社群活躍度 | 2 | 貢獻者少，提交頻率已放緩 |
 | 長期前景 | 3 | 內容是 prompt，容易被模型與 host 的內建能力取代（推論） |
 
-- **推薦指數**：參考。想讓 agent 產出各種 HTML 產物、又不想被固定風格綁住時，是輕量的起點，也是寫 skill 的好範本；專做圖表時，Diagram Design 或 Archify 的完成度更高。
+- **推薦程度**：參考。想讓 agent 產出各種 HTML 產物、又不想被固定風格綁住時，是輕量的起點，也是寫 skill 的好範本；專做圖表時，Diagram Design 或 Archify 的完成度更高。
 - **適合對象**：用 agent 做產品探索、常需要線框稿與原型的團隊，以及想參考如何拆分 skill 職責的 skill 作者。
 
 ## 🔗 參考來源
