@@ -9,7 +9,7 @@ from pathlib import Path
 
 from starcore.build import SiteData, write_data
 from starcore.config import Config
-from starcore.site_page import fill_index
+from starcore.site_page import fill_index, version_assets
 
 
 class SiteError(Exception):
@@ -68,7 +68,7 @@ def build_site(
         tmp.chmod(0o755)
         for path in assets:
             shutil.copyfile(path, tmp / path.name)
-        filled = fill_index(index.read_text(encoding="utf-8"), cfg, repo)
+        filled = version_assets(fill_index(index.read_text(encoding="utf-8"), cfg, repo), tmp)
         (tmp / "index.html").write_text(filled, encoding="utf-8")
         write_data(tmp / "data", data)
         (tmp / MARKER).touch()

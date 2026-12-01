@@ -258,6 +258,10 @@ def test_repo_files_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert main([*args, "--assets", str(ROOT / "assets")]) == 0
     count = len(list((ROOT / "articles").rglob("*.md")))
     assert read(tmp_path / "s/data/meta.json")["count"] == count
+    # 真正的 index.html 引用的 css、js 都帶上內容 hash
+    page = (tmp_path / "s/index.html").read_text(encoding="utf-8")
+    for name in ("style.css", "i18n.js", "app.js"):
+        assert f'"{name}?v=' in page
 
 
 class FakeGitHub:

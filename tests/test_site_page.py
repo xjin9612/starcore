@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from starcore.config import Config
-from starcore.site_page import detect_repo, fill_index
+from starcore.site_page import detect_repo, fill_index, version_assets
 
 ROOT = Path(__file__).resolve().parent.parent
 CFG = Config(
@@ -93,3 +93,21 @@ def test_detect_repo_requires_github_host(
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     subprocess.run(["git", "-C", str(tmp_path), "remote", "add", "origin", remote], check=True)
     assert detect_repo({}, tmp_path) == repo
+
+
+def test_version_assets_follow_file_content(tmp_path: Path) -> None:
+    page = (
+        '<link rel="stylesheet" href="style.css">\n<link rel="icon" href="icon.svg">\n'
+        '<script src="app.js"></script>\n<script src="gone.js"></script>'
+    )
+    (tmp_path / "style.css").write_text("a", encoding="utf-8")
+    (tmp_path / "app.js").write_text("b", encoding="utf-8")
+    first = version_assets(page, tmp_path)
+    assert '<link rel="stylesheet" href="style.css?v=' in first
+    assert '<script src="app.js?v=' in first
+    # 不是 css、js，或檔案不存在的維持原樣
+    assert 'href="icon.svg"' in first and 'src="gone.js"' in first
+    (tmp_path / "app.js").write_text("c", encoding="utf-8")
+    second = version_assets(page, tmp_path)
+    assert second.split("app.js?v=")[1][:10] != first.split("app.js?v=")[1][:10]
+    assert second.split("style.css?v=")[1][:10] == first.split("style.css?v=")[1][:10]

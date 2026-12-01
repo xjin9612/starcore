@@ -546,7 +546,7 @@ def test_theme_persists_and_follows_system(open_page: OpenPage, base_url: str) -
 def test_theme_is_applied_before_first_paint(page: Page, base_url: str) -> None:
     page.add_init_script("localStorage.setItem('starcore-theme', 'dark')")
     # app.js 不回應：<body> 出現時只有 index.html 開頭的內嵌腳本執行過
-    page.route("**/app.js", lambda route: None)
+    page.route(re.compile(r"/app\.js(\?|$)"), lambda route: None)
     page.goto(base_url, wait_until="commit")
     page.wait_for_function("document.body !== null")
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"

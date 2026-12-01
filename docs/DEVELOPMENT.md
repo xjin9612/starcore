@@ -237,6 +237,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - `<!-- site:meta -->`：依 `site.locale` 的說明、Open Graph 與 Twitter card 標籤。`og:url`、`og:image` 用 `site.url` 組成絕對網址；`site.url` 是空字串時不輸出這兩個。
 - `<!-- site:repo-link -->` 到 `<!-- /site:repo-link -->`：頁尾的 GitHub 連結，`__REPO_URL__`、`__REPO_NAME__` 換成實際值。repo 依序取 `GITHUB_REPOSITORY` 環境變數與 git 的 `origin` remote（主機必須是 github.com）；都取不到時移除整段。
 - `<!-- site:starstrata-link -->` 到 `<!-- /site:starstrata-link -->`、`<!-- site:starfault-link -->` 到 `<!-- /site:starfault-link -->`：頁尾家族導覽裡的 starstrata、starfault 連結，`__STARSTRATA_URL__`、`__STARFAULT_URL__` 換成 `starstrata.url`、`starfault.url`；空字串時移除整段。
+- 同目錄的 `.css`、`.js` 網址加上 `?v=` 與檔案內容 SHA-256 的前 10 碼。檔案一改網址就變，瀏覽器不會沿用 GitHub Pages 快取的舊檔。
 - 頁尾依 starbedrock README 的共通原則：左邊是「地層觀測站」與三站的按鈕，右邊是 GitHub 原始碼按鈕。按鈕有外框並附各站 icon；starcore 是目前這站，用主色框標出，不做連結。
 - `web/family/` 的 icon 複製自其他 repo，對方換 icon 時要重新複製：`starstrata.svg`、`starfault.svg` 來自各 repo 的 `assets/icon.svg`，`observatory.svg` 來自 starbedrock 的 `telegram/group-photo.svg`。
 

@@ -1,10 +1,11 @@
-"""產生網站時填入 index.html 的語言、說明、分享標籤與頁尾連結。
+"""產生網站時填入 index.html：語言、說明、分享標籤、頁尾連結，以及 css、js 的版本參數。
 
 web/index.html 用 HTML 註解標出要填入的位置，未經 starcore site 處理時仍是合法的頁面。
 """
 
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 import subprocess
@@ -29,6 +30,8 @@ DESCRIPTIONS = {
     "en": "starcore: GitHub projects worth keeping, with reviews, ratings and tags.",
 }
 
+# index.html 引用的同目錄 css、js
+_ASSET = re.compile(r'(?P<attr>src|href)="(?P<name>[A-Za-z0-9_.-]+\.(?:css|js))"')
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 # 主機必須正好是 github.com：https://github.com/o/n、git@github.com:o/n.git、ssh://git@github.com/o/n。
 _REMOTE = re.compile(
@@ -107,3 +110,19 @@ def fill_index(text: str, cfg: Config, repo: str | None) -> str:
     text = _fill_block(text, STARSTRATA_START, STARSTRATA_END, starstrata)
     starfault = {STARFAULT_URL_TOKEN: cfg.starfault_url} if cfg.starfault_url else None
     return _fill_block(text, STARFAULT_START, STARFAULT_END, starfault)
+
+
+def version_assets(text: str, root: Path) -> str:
+    """在 css、js 的網址加上 ?v=內容 hash，檔案一改網址就變，瀏覽器不會沿用快取。
+
+    root 底下找不到的檔案維持原樣。
+    """
+
+    def repl(m: re.Match[str]) -> str:
+        path = root / m["name"]
+        if not path.is_file():
+            return m[0]
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:10]
+        return f'{m["attr"]}="{m["name"]}?v={digest}"'
+
+    return _ASSET.sub(repl, text)
