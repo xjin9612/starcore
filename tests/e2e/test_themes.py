@@ -102,14 +102,24 @@ def scroll_article(page: Page) -> None:
     expect(page.locator(".a-mini")).to_be_visible()
 
 
+def hover_card(page: Page) -> None:
+    page.locator("#view .card").first.hover()
+
+
+def hover_tag(page: Page) -> None:
+    page.locator(".tag-card").first.hover()
+
+
 Setup = Callable[[Page], None] | None
 
 CASES: list[tuple[str, str, Setup]] = [
     ("list", "#/", None),
     ("list-view", "#/", list_view),
+    ("card-hover", "#/", hover_card),
     ("filtered", "#/?tags=ai&rating=rec", open_tag_panel),
     ("search", "#/", open_search),
     ("tags", "#/tags", None),
+    ("tags-hover", "#/tags", hover_tag),
     ("article", "#/a/nginx/nginx", None),
     ("article-scrolled", "#/a/nginx/nginx", scroll_article),
     ("archived", "#/a/example-org/legacy-sync", None),

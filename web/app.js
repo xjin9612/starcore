@@ -198,7 +198,9 @@ function renderTabs(route, meta) {
   const cur = route.name === 'tags' ? 'tags' : 'list';
   $('#tabs').innerHTML = ['list', 'tags'].map(k => {
     const badge = k === 'list' && meta?.count ? `<span class="badge">${fmt(meta.count)}</span>` : '';
-    return `<a class="tab" href="${k === 'list' ? '#/' : '#/tags'}"${k === cur && route.name !== 'article' ? ' aria-current="page"' : ''}>${t('route.' + k)}${badge}</a>`;
+    // 文章頁屬於收藏文章分頁：標成選中，但不是這一頁本身，不加 aria-current
+    const inArticle = k === cur && route.name === 'article';
+    return `<a class="tab${inArticle ? ' is-on' : ''}" href="${k === 'list' ? '#/' : '#/tags'}"${k === cur && !inArticle ? ' aria-current="page"' : ''}>${t('route.' + k)}${badge}</a>`;
   }).join('');
 }
 
@@ -216,7 +218,7 @@ function cardHtml(a, route) {
     <div class="repo-name">${esc(a.repo)}</div>
     <p class="sum">${esc(a.summary)}</p>
     <ul class="tags" aria-label="${t('card.tags')}">${a.tags.map(tag => `<li><button type="button" class="tag" data-tag="${esc(tag)}" aria-pressed="${sel.has(tag)}" title="${esc(tagTitle(tag))}"><span aria-hidden="true">#</span>${esc(tag)}<span class="sr">${esc(t('card.filterTag', { tag }))}</span></button></li>`).join('')}</ul>
-    <div class="c-foot"><span>${esc(t('card.discovered', { date: a.discovered }))}</span><span>${esc(t('card.source', { src: VOCAB.sources[a.source] || a.source }))}</span></div>
+    <p class="c-foot">${esc(t('card.discovered', { date: '\u0000' })).replace('\u0000', `<span class="mono">${esc(a.discovered)}</span>`)}${esc(sep())}${esc(t('card.source', { src: VOCAB.sources[a.source] || a.source }))}</p>
   </article></li>`;
 }
 
@@ -311,7 +313,7 @@ function tagPanelHtml(items, route) {
     return `<div class="tp-cat" role="group" aria-labelledby="tpc-${esc(c.key)}"><h3 id="tpc-${esc(c.key)}">${esc(LOCALE === 'en' ? c.label_en : c.label)}</h3><div class="tp-tags">${chips}</div></div>`;
   }).join('');
   const open = !!entry().tagPanel;
-  return `<section class="tag-panel" id="tagPanel" aria-label="${t('filter.panel')}"${open ? '' : ' hidden'}>${cats}
+  return `<section class="inset tag-panel" id="tagPanel" aria-label="${t('filter.panel')}"${open ? '' : ' hidden'}>${cats}
     <p class="tp-note">${t('filter.and')}</p>
     <div class="tp-foot"><button type="button" class="btn" data-tagpanel="close">${t('filter.tagsDone')}</button></div></section>`;
 }
@@ -328,14 +330,21 @@ function filtersHtml(items, route) {
     return `<button type="button" class="sel-tag" data-cond="${k}" aria-label="${esc(t('filter.removeCond', { name }))}">${esc(name)}${ICON.x}</button>`;
   }).join('');
   const selected = conds + route.tags.map(tag => `<button type="button" class="sel-tag" data-tag="${esc(tag)}" aria-label="${esc(t('filter.remove', { tag }))}">#${esc(tag)}${ICON.x}</button>`).join('');
-  const clear = route.tags.length || route.rating !== 'all' || route.recent || route.archived ? `<button type="button" class="link-btn" data-clear>${t('filter.clear')}</button>` : '';
-  return `<div class="filters" id="filters">
+  const clear = route.tags.length || route.rating !== 'all' || route.recent || route.archived ? `<button type="button" class="tag-btn" data-clear>${t('filter.clear')}</button>` : '';
+  return `<div class="head-foot filters" id="filters">
       <div class="f-group"><span class="f-label" id="fRating">${t('filter.rating')}</span><div class="seg" role="group" aria-labelledby="fRating">${seg}</div></div>
       <div class="f-group"><button type="button" class="tag-btn" data-tagpanel="toggle" aria-expanded="${open}" aria-controls="tagPanel">${ICON.tag}${t('filter.tagsOpen')}${route.tags.length ? `<span class="badge">${route.tags.length}</span>` : ''}</button>
         <div class="selected">${selected}${clear}</div></div>
       <div class="f-right"><div class="f-group"><span class="f-label" id="fView">${t('filter.view')}</span><div class="seg" role="group" aria-labelledby="fView">${views}</div></div>
         <div class="f-group"><span class="f-label" id="fSort">${t('filter.sort')}</span><div class="seg" role="group" aria-labelledby="fSort">${sorts}</div></div></div>
-    </div>${tagPanelHtml(items, route)}`;
+    </div>`;
+}
+
+// 篩選列在桌面吸頂，不能包在標題的容器裡；三塊由 CSS 畫成同一張卡。
+function headHtml({ title, desc = '', filters = '', tail = '' }) {
+  const foot = filters || tail;
+  return `<div class="head${foot ? ' has-foot' : ''}"><h2 tabindex="-1">${title}</h2>${desc ? `<p class="head-desc">${desc}</p>` : ''}</div>`
+    + (foot ? `${filters}<div class="head-tail">${tail}</div>` : '');
 }
 
 const listMoreHtml = (shown, total) => shown < total
@@ -381,11 +390,12 @@ async function viewList(route, meta, all) {
   if (route.rating !== 'all' && !Object.hasOwn(VOCAB.rating, route.rating)) route.rating = 'all';
   // 讀取資料期間網址已換成別頁時不改
   if (location.hash === route.hash && listHash(route) !== route.hash) history.replaceState(history.state, '', listHash(route));
-  const head = `<div class="view-head"><h2 tabindex="-1">${t('list.title')}</h2></div>`;
-  if (!all.length) return kpisHtml(meta, all) + head + emptyHtml('quiet', t('empty.zero'), t('empty.zeroText'));
+  const head = { title: t('list.title'), desc: t('list.desc') };
+  if (!all.length) return kpisHtml(meta, all) + headHtml(head) + emptyHtml('quiet', t('empty.zero'), t('empty.zeroText'));
   const list = sortItems(filterItems(all, route), route.sort);
   const cond = listConditions(route);
-  const summary = `<p class="summary-line">${esc(t('summary', { cond: cond.length ? cond.join(sep()) + sep() : '', n: fmt(list.length) }))}</p>`;
+  const count = esc(t('summary', { cond: cond.length ? cond.join(sep()) + sep() : '', n: '\u0000' }) + t('summary.by.' + route.sort)).replace('\u0000', `<b class="mono">${fmt(list.length)}</b>`);
+  const summary = `<p class="head-count summary-line">${count}</p>`;
   // entry().listShown 是返回時要還原的已顯示篇數；0 或沒有值表示一批
   const shown = list.slice(0, entry().listShown || pageSize());
   route.more = { items: list, route };
@@ -393,16 +403,18 @@ async function viewList(route, meta, all) {
   const body = list.length
     ? `<ol class="${listView === 'list' ? 'rows' : 'grid'}" id="listItems" aria-label="${t('list.label')}">${shown.map(a => itemHtml(a, route)).join('')}</ol>${status}`
     : emptyHtml('filter', t('empty.none'), t('empty.noneText'), `<button type="button" class="btn" data-clear>${t('filter.clear')}</button>`);
-  return kpisHtml(meta, all) + head + filtersHtml(all, route) + summary + body;
+  return kpisHtml(meta, all) + headHtml({ ...head, filters: filtersHtml(all, route), tail: tagPanelHtml(all, route) + summary }) + body;
 }
 
 async function viewTags(route, meta, all, tags) {
-  const head = `<div class="view-head"><h2 tabindex="-1">${t('tags.title')}</h2><p>${t('tags.desc')}</p></div>`;
   const en = LOCALE === 'en';
-  return head + `<div class="tag-cats">${tags.categories.map(c => `<section class="tag-cat" aria-labelledby="tc-${esc(c.key)}">
-      <h3 id="tc-${esc(c.key)}">${esc(en ? c.label_en : c.label)}${c.required ? `<small>${t('tags.required')}</small>` : ''}</h3>
-      <ul class="tag-list">${c.tags.map(x => `<li class="tag-card${x.count ? '' : ' zero'}"><a href="${listHash({ tags: [x.tag], rating: 'all', sort: 'new' })}">#${esc(x.tag)}</a>
-        <span class="n">${x.count ? esc(t('tags.count', { n: fmt(x.count) })) : t('tags.zero')}</span><p>${esc(en ? x.desc_en : x.desc)}</p></li>`).join('')}</ul></section>`).join('')}</div>`;
+  const n = tags.categories.reduce((sum, c) => sum + c.tags.length, 0);
+  const count = esc(t('tags.summary', { cats: '\u0000', n: '\u0001' })).replace('\u0000', `<b class="mono">${fmt(tags.categories.length)}</b>`).replace('\u0001', `<b class="mono">${fmt(n)}</b>`);
+  return headHtml({ title: t('tags.title'), desc: t('tags.desc'), tail: `<p class="head-count">${count}</p>` })
+    + tags.categories.map(c => `<section class="block tag-cat" aria-labelledby="tc-${esc(c.key)}">
+      <div class="block-head"><h3 id="tc-${esc(c.key)}">${esc(en ? c.label_en : c.label)}${c.required ? `<small>${t('tags.required')}</small>` : ''}</h3></div>
+      <ul class="tag-list">${c.tags.map(x => `<li class="tag-card${x.count ? '' : ' zero'}"><div class="tc-top"><a href="${listHash({ tags: [x.tag], rating: 'all', sort: 'new' })}"><span aria-hidden="true">#</span>${esc(x.tag)}</a>
+        <span class="n">${x.count ? esc(t('tags.count', { n: fmt(x.count) })) : t('tags.zero')}</span></div><p>${esc(en ? x.desc_en : x.desc)}</p></li>`).join('')}</ul></section>`).join('');
 }
 
 // cls：頁面上的返回按鈕用 back；文章頁固定列裡的那一份用 a-mini-back，兩者行為相同
@@ -442,7 +454,7 @@ async function viewArticle(route, meta, all) {
         <dt>${t('article.status')}</dt><dd class="${m.archived ? 'warn' : ''}">${m.archived ? t('article.statusArchived') : t('article.statusActive')}</dd></dl>
         ${meta.repo_meta_at ? `<p class="rc-foot">${esc(t('article.repoAt', { time: fmtTime(meta.repo_meta_at, tz) }))}</p>` : ''}
         <a class="btn" href="${esc(ghUrl(a.repo))}" target="_blank" rel="noopener noreferrer">${ICON.github}${t('article.openGithub')}<span class="sr">${t('newTab')}</span></a></section>`;
-  const toc = doc.toc.length ? `<nav class="panel toc" aria-labelledby="tocT"><h3 id="tocT">${t('article.toc')}</h3><ol>${doc.toc.map(x => `<li><a href="#${esc(x.id)}" data-toc="${esc(x.id)}">${esc(x.text)}</a></li>`).join('')}</ol></nav>` : '';
+  const toc = doc.toc.length ? `<nav class="panel toc a-toc" aria-labelledby="tocT"><h3 id="tocT">${t('article.toc')}</h3><ol>${doc.toc.map(x => `<li><a href="#${esc(x.id)}" data-toc="${esc(x.id)}">${esc(x.text)}</a></li>`).join('')}</ol></nav>` : '';
   // 相關文章：共同標籤多的在前，不計狀態標籤
   const key = new Set(a.tags.filter(x => !STATUS_TAGS.has(x)));
   const related = all.filter(x => x !== a).map(x => ({ x, n: x.tags.filter(y => key.has(y)).length })).filter(r => r.n >= 2)
@@ -454,18 +466,21 @@ async function viewArticle(route, meta, all) {
   return `<div class="a-page">${backHtml()}
     <div class="a-mini" hidden><div class="a-mini-in">${backHtml('a-mini-back')}<span class="a-mini-title">${esc(a.title)}</span></div></div>
     <div class="a-layout">
-        <header class="a-head">
-          <h2 tabindex="-1">${esc(a.title)}</h2>
-          <p class="a-sum">${esc(a.summary)}</p>
-          <div class="a-badges">${ratingHtml(a.rating)}${flags}</div>
-          <ul class="tags a-tags" aria-label="${t('card.tags')}">${a.tags.map(tag => `<li><a class="tag" href="${listHash({ tags: [tag], rating: 'all', sort: 'new' })}" title="${esc(tagTitle(tag))}"><span aria-hidden="true">#</span>${esc(tag)}</a></li>`).join('')}</ul>
-          ${m.archived ? `<div class="archived-note" role="note">${ICON.warn}<p>${t('article.archivedNote')}</p></div>` : ''}
+        <header class="card-box a-head">
+          <div class="a-head-main">
+            <h2 tabindex="-1">${esc(a.title)}</h2>
+            <p class="a-sum">${esc(a.summary)}</p>
+            <div class="a-badges">${ratingHtml(a.rating)}${flags}</div>
+            <ul class="tags a-tags" aria-label="${t('card.tags')}">${a.tags.map(tag => `<li><a class="tag" href="${listHash({ tags: [tag], rating: 'all', sort: 'new' })}" title="${esc(tagTitle(tag))}"><span aria-hidden="true">#</span>${esc(tag)}</a></li>`).join('')}</ul>
+            ${m.archived ? `<div class="inset archived-note" role="note">${ICON.warn}<p>${t('article.archivedNote')}</p></div>` : ''}
+          </div>
           <dl class="info" aria-label="${t('article.info')}">${info}</dl>
         </header>
-        <aside class="a-side">${repoCard}${toc}</aside>
-        <div class="md" lang="zh-Hant">${doc.html}</div>
+        <aside class="a-side">${repoCard}</aside>
+        ${toc}
+        <div class="card-box md" lang="zh-Hant">${doc.html}</div>
     </div>
-    ${related.length ? `<section class="related" aria-labelledby="relT"><h3 id="relT">${t('article.related')}</h3><ol class="grid">${related.map(x => cardHtml(x, null)).join('')}</ol></section>` : ''}</div>`;
+    ${related.length ? `<section class="related" aria-labelledby="relT"><div class="block"><div class="block-head"><h3 id="relT">${t('article.related')}</h3><p>${t('related.desc')}</p></div></div><ol class="grid">${related.map(x => cardHtml(x, null)).join('')}</ol></section>` : ''}</div>`;
 }
 
 /* ===== 目錄：捲動時標出目前所在的段落 ===== */
@@ -482,11 +497,14 @@ function watchToc() {
   // 判斷範圍是吸頂列下緣，到其下可見高度的前 40%
   const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-h')) || 80;
   const bottom = Math.round((innerHeight - top) * 0.6);
+  // 判斷範圍裡沒有標題時，標已捲過判斷範圍下緣的最後一段；還沒捲到第一段時標第一段
+  const passed = () => ids.filter(id => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight - bottom).at(-1) ?? ids[0];
   tocObserver = new IntersectionObserver(es => {
     es.forEach(e => visible.set(e.target.id, e.isIntersecting));
-    if (!atPageBottom()) mark(ids.find(id => visible.get(id)));
+    if (!atPageBottom()) mark(ids.find(id => visible.get(id)) ?? passed());
   }, { rootMargin: `-${top}px 0px -${bottom}px 0px` });
   ids.forEach(id => { const h = document.getElementById(id); if (h) tocObserver.observe(h); });
+  mark(passed());
   // 捲到頁底時，最後幾段太短，標題到不了判斷範圍：改標標題已進入畫面的最後一段
   syncToc = () => {
     if (!atPageBottom()) return;

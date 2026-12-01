@@ -44,7 +44,9 @@ def test_each_rating(page: Page, base_url: str, rating: str, label: str, count: 
     page.click(f'[data-rating="{rating}"]')
     expect_cards(page, count)
     expect(page.locator(f'[data-rating="{rating}"]')).to_have_attribute("aria-pressed", "true")
-    expect(page.locator(".summary-line")).to_have_text(f"{label}・共 {count} 篇")
+    expect(page.locator(".summary-line")).to_have_text(
+        f"{label}・共 {count} 篇・依發現日期由新到舊"
+    )
     ratings = page.locator("#view .card .rating .sr").all_inner_texts()
     assert ratings == [f"推薦程度：{label}"] * count
 
@@ -55,7 +57,7 @@ def test_conditions_round_trip_through_url(page: Page, base_url: str) -> None:
         "Firecrawl",
         "diagram-design",
     ]
-    expect(page.locator(".summary-line")).to_have_text("推薦・ai・共 2 篇")
+    expect(page.locator(".summary-line")).to_have_text("推薦・ai・共 2 篇・依 star 數由多到少")
     page.click('[data-sort="new"]')
     expect(page).to_have_url(re.compile(r"#/\?tags=ai&rating=rec$"))
 
@@ -212,6 +214,7 @@ def test_tags_overview(page: Page, base_url: str) -> None:
         "[...document.querySelectorAll('.tag-cat h3')].map(h => h.firstChild.textContent)"
     )
     expect(page.locator(".tag-cat h3 small")).to_have_text(["每篇至少選一個"])
+    expect(page.locator(".head-count")).to_have_text("共 6 個分類、44 個標籤・0 篇的標籤以淡色顯示")
     assert headings == [
         "程式語言 & 框架",
         "項目類型",

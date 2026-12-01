@@ -40,6 +40,7 @@ def test_languages_have_same_keys_and_variables(dicts: dict[str, dict[str, str]]
 DYNAMIC_KEYS = {
     "route.": {"route.list", "route.tags"},
     "sort.": {"sort.new", "sort.rating", "sort.stars"},
+    "summary.by.": {"summary.by.new", "summary.by.rating", "summary.by.stars"},
     "theme.": {"theme.auto", "theme.light", "theme.dark"},
     "view.": {"view.cards", "view.list"},
 }

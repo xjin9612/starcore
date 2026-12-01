@@ -77,6 +77,54 @@ def test_rating_filter(page: Page, base_url: str) -> None:
     expect(page.locator(".summary-line")).to_contain_text("必備・共 2 篇")
 
 
+@pytest.mark.parametrize(
+    ("sort", "text"),
+    [
+        ("new", "依發現日期由新到舊"),
+        ("rating", "依推薦程度，同級再依最新"),
+        ("stars", "依 star 數由多到少"),
+    ],
+)
+def test_summary_names_the_sort_order(page: Page, base_url: str, sort: str, text: str) -> None:
+    goto(page, base_url + ("" if sort == "new" else f"#/?sort={sort}"))
+    expect(page.locator(".summary-line")).to_have_text(f"共 10 篇・{text}")
+
+
+def test_list_page_cards(open_page: OpenPage, server_url: str) -> None:
+    page = open_page(2560, 900)
+    goto(page, f"{server_url}zh/#/")
+    expect_cards(page, 10)
+    xs = page.evaluate(
+        "new Set([...document.querySelectorAll('#listItems > li')]"
+        ".map(e => e.getBoundingClientRect().left)).size"
+    )
+    assert xs == 4, "卡片格線最多 4 欄"
+    head, filters, tail = (
+        page.locator(s).bounding_box() for s in (".head", "#filters", ".head-tail")
+    )
+    assert head and filters and tail
+    assert head["y"] + head["height"] == filters["y"], "篩選列接在標題下方"
+    assert filters["y"] + filters["height"] == tail["y"], "筆數接在篩選列下方"
+    expect(page.locator(".head-desc")).to_have_text(
+        "每篇介紹一個值得收藏的 repo，附推薦程度、標籤與評語。"
+    )
+    expect(page.locator(".kpis")).to_have_css("display", "grid")
+    expect(page.locator(".kpis")).to_have_css("column-gap", "1px")
+    root = "getComputedStyle(document.documentElement).getPropertyValue"
+    bg = page.evaluate(f"{root}('--bg').trim()")
+    expect(page.locator(".tab .badge")).to_have_css("background-color", _rgb(bg))
+    page.locator("#listItems .card").first.hover()
+    card = page.locator("#listItems .card").first
+    hover = page.evaluate(f"{root}('--hover').trim()")
+    expect(card).to_have_css("background-color", _rgb(hover))
+    expect(card.locator(".name a")).to_have_css("text-decoration-line", "underline")
+
+
+def _rgb(hex_color: str) -> str:
+    h = hex_color.lstrip("#")
+    return "rgb({}, {}, {})".format(*(int(h[i : i + 2], 16) for i in (0, 2, 4)))
+
+
 def test_tag_panel(page: Page, base_url: str) -> None:
     goto(page, base_url)
     toggle = page.locator('[data-tagpanel="toggle"]')
@@ -574,18 +622,64 @@ def test_long_back_label_fits_360px(open_page: OpenPage, server_url: str, site: 
     assert sw <= 360, f"返回按鈕的文字含篩選條件時不超出版面 {site} {sw}"
 
 
+ARTICLE_BOXES_JS = """() => Object.fromEntries(
+  ['.wrap', '.a-page .back', '.a-head', '.a-side', '.a-toc', '.md'].map(s => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    const pad = s === '.wrap' ? parseFloat(getComputedStyle(document.querySelector(s)).paddingLeft)
+      : 0;
+    return [s, { x: r.left + pad, y: r.top + scrollY, w: r.width - 2 * pad, h: r.height }];
+  }))"""
+
+
 @pytest.mark.parametrize("width", [1440, 2560])
-def test_article_page_is_centered(open_page: OpenPage, server_url: str, width: int) -> None:
+def test_article_page_has_three_columns_on_wide_screens(
+    open_page: OpenPage, server_url: str, width: int
+) -> None:
     page = open_page(width, 800)
     goto(page, f"{server_url}zh/#/a/nginx/nginx")
     expect(page.locator(".a-head h2")).to_be_visible()
-    box = page.locator(".a-page").bounding_box()
-    view = page.evaluate("document.documentElement.clientWidth")
-    assert box is not None and box["width"] < view - 200, "寬螢幕上文章頁有寬度上限"
-    left, right = box["x"], view - box["x"] - box["width"]
-    assert abs(left - right) <= 1, f"文章頁置中：左 {left}、右 {right}"
-    back = page.locator(".a-page .back").bounding_box()
-    assert back is not None and back["x"] == box["x"], "返回按鈕和內文左緣對齊"
+    b = page.evaluate(ARTICLE_BOXES_JS)
+    wrap, toc, head, side, body = b[".wrap"], b[".a-toc"], b[".a-head"], b[".a-side"], b[".md"]
+    assert abs(toc["x"] - wrap["x"]) < 1, "目錄貼齊內容區左緣"
+    assert abs(b[".a-page .back"]["x"] - wrap["x"]) < 1, "返回按鈕貼齊內容區左緣"
+    assert abs(side["x"] + side["w"] - (wrap["x"] + wrap["w"])) < 1, "repo 資訊貼齊內容區右緣"
+    assert toc["w"] == 220 and side["w"] == 300, "目錄 220px、repo 資訊 300px"
+    assert toc["x"] + toc["w"] < head["x"] and head["x"] + head["w"] < side["x"], "三欄"
+    assert abs(body["x"] - head["x"]) < 1 and body["y"] > head["y"] + head["h"], "內文在標頭卡下方"
+    p = page.locator(".md > p").first.bounding_box()
+    table = page.locator(".md .md-table-wrap").first.bounding_box()
+    assert p and table
+    assert abs(p["width"] - table["width"]) < 1, "中文段落和表格一樣填滿內文卡"
+
+
+def test_article_page_moves_toc_under_repo_info(open_page: OpenPage, server_url: str) -> None:
+    page = open_page(1200, 800)
+    goto(page, f"{server_url}zh/#/a/nginx/nginx")
+    expect(page.locator(".a-head h2")).to_be_visible()
+    b = page.evaluate(ARTICLE_BOXES_JS)
+    head, side, toc, body = b[".a-head"], b[".a-side"], b[".a-toc"], b[".md"]
+    assert abs(toc["x"] - side["x"]) < 1 and toc["y"] >= side["y"] + side["h"], (
+        "目錄在 repo 資訊下方"
+    )
+    assert abs(body["x"] - head["x"]) < 1 and body["x"] + body["w"] < side["x"], "兩欄"
+
+
+@pytest.mark.parametrize(("width", "side_by_side"), [(1000, True), (390, False)])
+def test_article_page_single_column(
+    open_page: OpenPage, server_url: str, width: int, side_by_side: bool
+) -> None:
+    page = open_page(width, 800)
+    goto(page, f"{server_url}zh/#/a/nginx/nginx")
+    expect(page.locator(".a-head h2")).to_be_visible()
+    b = page.evaluate(ARTICLE_BOXES_JS)
+    head, side, toc, body = b[".a-head"], b[".a-side"], b[".a-toc"], b[".md"]
+    assert side["y"] >= head["y"] + head["h"], "repo 資訊在標頭卡之後"
+    if side_by_side:
+        assert abs(toc["y"] - side["y"]) < 1 and toc["x"] > side["x"], "repo 資訊與目錄並排"
+    else:
+        assert toc["y"] >= side["y"] + side["h"], "720px 以下上下排"
+    assert body["y"] >= max(side["y"] + side["h"], toc["y"] + toc["h"]), "內文在最後"
+    assert abs(body["w"] - head["w"]) < 1, "內文填滿單欄"
 
 
 def test_mini_bar_appears_after_the_title_scrolls_away(
@@ -675,7 +769,7 @@ def test_kpi_numbers_open_filtered_lists(
 def test_recent_and_archived_filters(page: Page, base_url: str) -> None:
     goto(page, base_url + "#/?recent=30&tags=ai")
     expect_cards(page, 6)
-    expect(page.locator(".summary-line")).to_have_text("近 30 天・ai・共 6 篇")
+    expect(page.locator(".summary-line")).to_have_text("近 30 天・ai・共 6 篇・依發現日期由新到舊")
     expect(page.locator('[data-cond="recent"]')).to_have_attribute(
         "aria-label", "移除條件：近 30 天"
     )
@@ -1154,3 +1248,84 @@ def test_footer_stacks_on_phones(open_page: OpenPage, server_url: str) -> None:
     assert ys[0] < ys[1] < ys[2], "家族連結一行一站"
     fam, src = page.locator(".family").bounding_box(), page.locator(".foot-src").bounding_box()
     assert fam and src and src["y"] > fam["y"] + fam["height"] - 1, "原始碼連結在家族導覽下方"
+
+
+# ---------------------------------------------------------------- 原型審查的細節
+
+TAG_BREAKS_JS = """() => [...document.querySelectorAll('.tag-card a')].flatMap(a => {
+  const node = a.lastChild, text = node.textContent, r = document.createRange();
+  const tops = [...text].map((_, i) => {
+    r.setStart(node, i); r.setEnd(node, i + 1); return r.getBoundingClientRect().top;
+  });
+  const broken = (top, i) => i && top > tops[i - 1] + 1 && text[i - 1] !== '-';
+  return tops.some(broken) ? [text] : [];
+})"""
+
+
+@pytest.mark.parametrize("width", [360, 390])
+def test_tag_names_only_wrap_at_hyphens(open_page: OpenPage, server_url: str, width: int) -> None:
+    page = open_page(width, 800)
+    goto(page, f"{server_url}zh/#/tags")
+    loaded(page)
+    assert page.evaluate(TAG_BREAKS_JS) == [], "標籤名稱不在字中間拆開"
+    gaps = page.evaluate("""[...document.querySelectorAll('.tag-card')].map(c =>
+      c.querySelector('p').getBoundingClientRect().top
+        - c.querySelector('.n').getBoundingClientRect().bottom)""")
+    assert max(gaps) < 4, "說明緊接在名稱下方，不被同列較高的格子往下推"
+
+
+def test_related_cards_fill_the_row(open_page: OpenPage, server_url: str) -> None:
+    page = open_page(1440, 900)
+    goto(page, f"{server_url}zh/#/a/Tracer-Cloud/opensre")
+    cards_ = page.locator(".related .grid > li")
+    grid = page.locator(".related .grid").bounding_box()
+    last = cards_.last.bounding_box()
+    assert grid and last and cards_.count() == 3
+    assert abs(last["x"] + last["width"] - grid["x"] - grid["width"]) < 1, "3 張相關文章排滿一列"
+
+
+def test_article_details_match_prototype(open_page: OpenPage, server_url: str) -> None:
+    page = open_page(1440, 900)
+    goto(page, f"{server_url}zh/#/a/nginx/nginx")
+    expect(page.locator(".tab.is-on")).to_have_text(re.compile("收藏文章"))
+    expect(page.locator(".tab[aria-current]")).to_have_count(0)
+    expect(page.locator(".toc a").first).to_have_attribute("aria-current", "true")
+    expect(page.locator(".repo-card h3")).to_have_css("border-bottom-width", "1px")
+    expect(page.locator(".repo-card dd").first).to_have_css("text-align", "right")
+    dt, dd = (page.locator(f".repo-card {s}").first.bounding_box() for s in ("dt", "dd"))
+    assert dt and dd and dt["x"] + dt["width"] == dd["x"], "分隔線從標籤連到值，中間不斷開"
+
+
+def test_article_info_keeps_two_columns_on_phones(open_page: OpenPage, server_url: str) -> None:
+    page = open_page(390, 800)
+    goto(page, f"{server_url}zh/#/a/nginx/nginx")
+    dt, dd = (
+        page.locator(".info dt").first.bounding_box(),
+        page.locator(".info dd").first.bounding_box(),
+    )
+    assert dt and dd and abs(dt["y"] - dd["y"]) < 2 and dd["x"] > dt["x"], "標籤在左、值在右"
+
+
+def test_list_details_match_prototype(page: Page, base_url: str) -> None:
+    goto(page, base_url + "#/?rating=must")
+    expect(page.locator(".summary-line b")).to_have_text("2")
+    expect(page.locator("[data-clear]").first).to_have_css("height", "36px")
+    card = page.locator("#view .card").first
+    expect(card.locator(".c-foot")).to_have_css("border-top-width", "1px")
+    expect(card.locator(".sum")).to_have_css("overflow", "visible")
+    expect(card.locator(".tag").first).to_have_css("font-size", "13px")
+
+
+def test_head_desc_has_room_above_the_count(page: Page, base_url: str) -> None:
+    goto(page, base_url + "#/tags")
+    desc = page.locator(".head-desc").bounding_box()
+    count = page.locator(".head-count").bounding_box()
+    assert desc and count and count["y"] - desc["y"] - desc["height"] >= 24, "說明與筆數之間留白"
+
+
+def test_card_tags_sit_above_the_footer(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    gaps = page.evaluate("""[...document.querySelectorAll('#listItems .card')].map(c =>
+      c.querySelector('.c-foot').getBoundingClientRect().top
+        - c.querySelector('.tags').getBoundingClientRect().bottom)""")
+    assert len(set(gaps)) == 1, f"每張卡的標籤都貼在頁尾上方 {gaps}"
