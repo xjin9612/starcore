@@ -48,7 +48,7 @@ uv run playwright install chromium
 uv run pytest -m e2e
 ```
 
-預覽網站：先執行 `uv run starcore site`，再執行 `python3 -m http.server -d _site 8000`，開啟 `http://localhost:8000`。用示意文章預覽時加上 `--articles tests/fixtures/articles --repo-meta tests/fixtures/repo_meta.json`（放在 `site` 之前）。
+預覽網站：先執行 `uv run starcore site`，再執行 `uv run python tools/serve.py`，開啟 `http://localhost:8000`。`web/` 的 css、js 直接讀原始檔，存檔後重新整理就生效；改了 `web/index.html`、文章或 Python 端要重跑 `starcore site`。用示意文章預覽時加上 `--articles tests/fixtures/articles --repo-meta tests/fixtures/repo_meta.json`（放在 `site` 之前）。
 
 改了 `tags.toml` 時，先更新 skill 再提交：
 
@@ -127,6 +127,7 @@ articles/<owner>/<name>.md        文章，一個 repo 一篇
 tags.toml                          詞彙清單：推薦程度、來源、標籤（唯一的來源）
 skills/starcore-article/SKILL.md   產出文章用的 skill（唯一的來源，修改後重新上傳到 claude.ai）
 tools/sync_skill.py                從 tags.toml 更新 skill
+tools/serve.py                     本機預覽網站，web/ 的改動存檔即生效
 config.toml                        網站設定
 repo_meta.json                     每日抓取的 repo 資訊
 src/starcore/                      建置程式
