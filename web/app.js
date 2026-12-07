@@ -337,6 +337,7 @@ function filtersHtml(items, route) {
         <div class="selected">${selected}${clear}</div></div>
       <div class="f-right"><div class="f-group"><span class="f-label" id="fView">${t('filter.view')}</span><div class="seg" role="group" aria-labelledby="fView">${views}</div></div>
         <div class="f-group"><span class="f-label" id="fSort">${t('filter.sort')}</span><div class="seg" role="group" aria-labelledby="fSort">${sorts}</div></div></div>
+      ${tagPanelHtml(items, route)}
     </div>`;
 }
 
@@ -372,7 +373,7 @@ function watchMore(more) {
   };
   if (!('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver(records => {
-    if (!records.some(r => r.isIntersecting)) return;
+    if (!records.some(r => r.isIntersecting) || document.activeElement?.id === 'moreBtn') return;
     // 上限以目前的檢視計算：返回還原的篇數可能是另一種檢視的批次，最後一批只補到上限
     const room = pageSize() * AUTO_LOAD_BATCHES - list.children.length;
     if (room <= 0 || !loadMore(Math.min(pageSize(), room))) { io.disconnect(); return; }
@@ -403,7 +404,7 @@ async function viewList(route, meta, all) {
   const body = list.length
     ? `<ol class="${listView === 'list' ? 'rows' : 'grid'}" id="listItems" aria-label="${t('list.label')}">${shown.map(a => itemHtml(a, route)).join('')}</ol>${status}`
     : emptyHtml('filter', t('empty.none'), t('empty.noneText'), `<button type="button" class="btn" data-clear>${t('filter.clear')}</button>`);
-  return kpisHtml(meta, all) + headHtml({ ...head, filters: filtersHtml(all, route), tail: tagPanelHtml(all, route) + summary }) + body;
+  return kpisHtml(meta, all) + headHtml({ ...head, filters: filtersHtml(all, route), tail: summary }) + body;
 }
 
 async function viewTags(route, meta, all, tags) {
@@ -529,6 +530,8 @@ async function render(mode = 'update') {
   const token = ++renderToken;
   const route = parseRoute();
   currentRoute = route;
+  moreIO?.disconnect();
+  moreIO = null;
   const view = $('#view');
   renderTabs(route, META);
 
@@ -599,8 +602,10 @@ function measureSticky() {
   const root = document.documentElement;
   // 文章頁的固定列是 fixed，不佔版面；捲動定位仍要讓出它的高度
   const miniH = $('.a-mini') && desktop ? parseFloat(getComputedStyle(root).getPropertyValue('--mini-h')) : 0;
+  const tp = filters?.querySelector('#tagPanel');
+  const filterH = filters && desktop ? filters.offsetHeight - (tp && !tp.hidden ? tp.offsetHeight : 0) : 0;
   root.style.setProperty('--tabs-h', subH + 'px');
-  root.style.setProperty('--sticky-h', (subH + (filters && desktop ? filters.offsetHeight : 0) + miniH + 8) + 'px');
+  root.style.setProperty('--sticky-h', (subH + filterH + miniH + 8) + 'px');
   updateStuck();
 }
 function updateStuck() {
@@ -668,6 +673,7 @@ function updateList(change, focusSel) {
   change(r);
   if (currentRoute.name !== 'list') { location.hash = listHash(r); return; }
   entry().listShown = 0;
+  scrollToListTop();
   history.replaceState(history.state, '', listHash(r));
   render('update').then(() => ($(focusSel) || $('[data-tagpanel="toggle"]'))?.focus({ preventScroll: true }));
 }
@@ -686,8 +692,8 @@ function setTagPanel(open) {
   $('#tagPanel').hidden = !open;
   const toggle = $('[data-tagpanel="toggle"]');
   toggle.setAttribute('aria-expanded', String(open));
-  if (open) $('#tagPanel .tchip:not(:disabled)')?.focus();
-  else toggle.focus();
+  if (open) $('#tagPanel .tchip:not(:disabled)')?.focus({ preventScroll: true });
+  else toggle.focus({ preventScroll: true });
   measureSticky();
 }
 

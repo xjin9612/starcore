@@ -163,6 +163,69 @@ def test_card_tag_filters(page: Page, base_url: str) -> None:
     assert "tags=devops" in page.url, "點卡片上的標籤篩選"
 
 
+def test_card_tags_whitespace_opens_article(page: Page, base_url: str) -> None:
+    """點擊卡片標籤列右側空白處不會被擋住，可開啟文章。"""
+    goto(page, base_url)
+    first = page.locator("#listItems .card").first
+    tags_box = first.locator(".tags").bounding_box()
+    href = first.locator(".name a").get_attribute("href")
+    assert tags_box and href
+    page.mouse.click(tags_box["x"] + tags_box["width"] - 4, tags_box["y"] + tags_box["height"] / 2)
+    expect(page).to_have_url(re.compile(re.escape(href) + "$"))
+
+
+def test_tag_panel_opens_in_place_while_scrolled(open_page: OpenPage, base_url: str) -> None:
+    """捲動到清單中段後開啟標籤面板，面板在吸頂列內展開且維持閱讀位置。"""
+    page = open_page(1440, 600)
+    open_many(page, base_url)
+    page.evaluate("window.scrollTo(0, 600)")
+    page.wait_for_function("window.scrollY >= 550")
+    before_scroll = page.evaluate("window.scrollY")
+    anchor_card = page.locator("#listItems .card").nth(7)
+    before_card = anchor_card.bounding_box()
+    box = page.locator('[data-tagpanel="toggle"]').bounding_box()
+    assert before_card and box
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    panel = page.locator("#tagPanel")
+    expect(panel).to_be_visible()
+    after_card = anchor_card.bounding_box()
+    panel_box = panel.bounding_box()
+    assert after_card and panel_box
+    assert abs(after_card["y"] - before_card["y"]) < 5
+    assert panel_box["y"] >= 0 and panel_box["y"] + panel_box["height"] <= 600
+    close_box = page.locator('[data-tagpanel="close"]').bounding_box()
+    assert close_box
+    page.mouse.click(
+        close_box["x"] + close_box["width"] / 2, close_box["y"] + close_box["height"] / 2
+    )
+    expect(panel).to_be_hidden()
+    assert abs(page.evaluate("window.scrollY") - before_scroll) < 5
+
+
+def test_focusing_more_button_does_not_auto_load(open_page: OpenPage, base_url: str) -> None:
+    """聚焦在顯示更多按鈕上時不自動載入，避免焦點掉回 body。"""
+    page = open_page(1440, 600)
+    open_many(page, base_url)
+    expect_cards(page, 24)
+    page.focus("#moreBtn")
+    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect_cards(page, 24)
+    assert page.evaluate("document.activeElement.id") == "moreBtn"
+    page.keyboard.press("Enter")
+    expect_cards(page, 48)
+
+
+def test_filter_change_scrolls_to_list_top(open_page: OpenPage, base_url: str) -> None:
+    """捲動到清單中段切換篩選時，畫面捲回清單開頭。"""
+    page = open_page(1440, 600)
+    open_many(page, base_url)
+    page.evaluate("window.scrollTo(0, 900)")
+    page.wait_for_function("window.scrollY > 500")
+    page.click('[data-rating="must"]')
+    expect(page).to_have_url(re.compile(r"#/\?rating=must$"))
+    assert page.evaluate("window.scrollY") < 350
+
+
 def test_sort(page: Page, base_url: str) -> None:
     goto(page, base_url)
     page.click('[data-sort="stars"]')
