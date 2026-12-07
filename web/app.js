@@ -1,79 +1,48 @@
 /* starcore dashboard。純 HTML/CSS/JS，不需要建置。
- * 資料格式見 docs/DEVELOPMENT.md「網站資料」；介面文字在 i18n.js；推薦程度、來源與標籤的文字來自 data/tags.json。
- * 路由、返回還原、主題、搜尋的做法與 starstrata 相同。 */
+ * 資料格式見 docs/DEVELOPMENT.md「網站資料」；介面文字在 i18n.js，共用外殼在 shared/shell.js。 */
 'use strict';
 
-/* =====================================================================
- * 設定與語言
- * ===================================================================== */
+const UI = window.StrataUI;
 const DATA_BASE = 'data/';
-const SKELETON_DELAY = 150;    // 載入超過這個毫秒數才顯示骨架，避免閃爍
-const RECENT_DAYS = 30;        // 「近 30 天新增」：本地日期的今天與前 29 天
-const RELATED_MAX = 3;         // 相關文章最多幾篇
-const PAGE_SIZE = 24;          // 卡片檢視一開始與每次載入更多時多顯示的篇數；列表檢視加倍
-const AUTO_LOAD_BATCHES = 4;   // 捲到底自動載入到這麼多批為止，之後只用按鈕，頁尾才捲得到
-const MAX_RESULTS = 8;         // 搜尋下拉最多幾筆
-const STATUS_TAGS = new Set(['beta', 'experimental']); // 狀態標籤不拿來算「相關」
+const SKELETON_DELAY = 150;
+const RECENT_DAYS = 30;
+const RELATED_MAX = 3;
+const PAGE_SIZE = 24;
+const AUTO_LOAD_BATCHES = 4;
+const MAX_RESULTS = 8;
+const STATUS_TAGS = new Set(['beta', 'experimental']);
 const VIEWS = ['cards', 'list'];
 const VIEW_KEY = 'starcore-view';
-// 檢視方式是個人偏好，存在瀏覽器，不寫進網址
 let listView = 'cards';
 try { const v = localStorage.getItem(VIEW_KEY); if (VIEWS.includes(v)) listView = v; } catch (e) {}
 const pageSize = () => listView === 'list' ? PAGE_SIZE * 2 : PAGE_SIZE;
 
-// 語言由產生器依 site.locale 寫入的 <html lang> 決定
 const LOCALE = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'zh-TW';
 const DICT = window.I18N[LOCALE];
 const t = (key, vars = {}) => (DICT[key] ?? key).replace(/\{(\w+)\}/g, (_, n) => (vars[n] ?? ''));
+document.documentElement.lang = t('html.lang');
 
-function applyStaticText() {
-  document.documentElement.lang = t('html.lang');
-  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
-  document.querySelectorAll('[data-i18n-aria]').forEach(e => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
-  document.querySelectorAll('[data-i18n-placeholder]').forEach(e => e.setAttribute('placeholder', t(e.dataset.i18nPlaceholder)));
-}
-
-/* =====================================================================
- * 資料讀取
- * ===================================================================== */
-const cache = new Map();
-
-function fetchJSON(path) {
-  const url = DATA_BASE + path.split('/').map(encodeURIComponent).join('/') + '.json';
-  return fetch(url, { cache: 'no-cache' }).then(r => {
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.json();
-  });
-}
+const dataCache = UI.createDataCache({
+  base: DATA_BASE,
+  onInvalidate: () => { META = null; VOCAB = null; },
+});
 function getData(path) {
-  if (cache.has(path)) return cache.get(path);
-  const p = fetchJSON(path);
-  cache.set(path, p);
-  p.catch(() => cache.delete(path)); // 失敗不快取，重試時重新讀取
-  return p;
+  return dataCache.get(path.split('/').map(encodeURIComponent).join('/'));
 }
-// 每一頁都需要的三份資料
 const loadBase = () => Promise.all([getData('meta'), getData('articles'), getData('tags')]);
 
-/* =====================================================================
- * 常數與工具
- * ===================================================================== */
-const LANG_COLORS = { Python: 'var(--lang-python)', TypeScript: 'var(--lang-typescript)', JavaScript: 'var(--lang-javascript)', Java: 'var(--lang-java)', Go: 'var(--lang-go)', Rust: 'var(--lang-rust)', Shell: 'var(--lang-shell)', C: 'var(--lang-c)', 'C++': 'var(--lang-cpp)', HTML: 'var(--lang-html)' };
 const SORTS = ['new', 'rating', 'stars'];
-
 const $ = (s, r = document) => r.querySelector(s);
 const fmt = n => Number(n).toLocaleString('en-US');
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = UI.esc;
 const DAY = 86400000;
 const toMs = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
-// YYYY-MM-DD 距離瀏覽器本地的今天幾天；未來的日期是負數
 function daysAgo(d) {
   const now = new Date();
   return (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - toMs(d)) / DAY;
 }
 const articleHref = repo => '#/a/' + repo.split('/').map(encodeURIComponent).join('/');
 const ghUrl = repo => 'https://github.com/' + repo.split('/').map(encodeURIComponent).join('/');
-// base 是 meta.starstrata_url，結尾一定是 /；路由與 starstrata 的 repo 詳細頁一致。
 const starstrataUrl = (base, repo) => base + '#/repo/' + repo.split('/').map(encodeURIComponent).join('/');
 const sep = () => t('summary.sep');
 function fmtTime(iso, tz) {
@@ -82,7 +51,7 @@ function fmtTime(iso, tz) {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 const langHtml = lang => lang
-  ? `<span class="lang"><i class="dot" style="--c:${LANG_COLORS[lang] || 'var(--muted)'}"></i>${esc(lang)}</span>`
+  ? `<span class="lang"><i class="dot" style="--c:${UI.langColor(lang)}"></i>${esc(lang)}</span>`
   : `<span class="lang">${t('card.noLang')}</span>`;
 
 const ICON = {
@@ -97,7 +66,6 @@ const ICON = {
   dark: '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>'
 };
 
-/* ===== 詞彙：推薦程度、來源、標籤（來自 data/tags.json） ===== */
 let VOCAB = null;
 function setVocab(tags) {
   if (VOCAB) return;
@@ -119,11 +87,6 @@ function ratingHtml(key) {
 }
 const tagTitle = tag => VOCAB.tagInfo[tag]?.desc || '';
 
-/* =====================================================================
- * 路由與歷史紀錄
- * history.state 存 { id, from }；捲動位置、點過的連結、標籤面板開合、已顯示篇數存在 entryStore[id]，
- * 並寫進 sessionStorage，重新整理也能還原。
- * ===================================================================== */
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 const STORE_KEY = 'starcore-entries';
 let entryStore = {};
@@ -135,8 +98,6 @@ let lastScrollY = 0;
 let currentRoute = null;
 let prevEntryId = null;
 
-// 列表的篩選寫在網址：#/?tags=react,ai&rating=must&recent=30&archived=1&sort=stars（預設值不寫）
-// 不認得的路徑（含沒有 repo 的 #/a/）視為沒有條件的列表，viewList 再把網址改成 #/。
 function parseRoute(hash = location.hash) {
   const raw = hash.replace(/^#\/?/, '');
   const qi = raw.indexOf('?');
@@ -153,7 +114,6 @@ function parseRoute(hash = location.hash) {
     name: 'list',
     tags: [...new Set(tags)],
     rating: q.get('rating') || 'all',
-    // 只認得這兩個值；其他值視為沒有這個條件，viewList 再把網址改回乾淨的寫法
     recent: q.get('recent') === String(RECENT_DAYS),
     archived: q.get('archived') === '1',
     sort: SORTS.includes(q.get('sort')) ? q.get('sort') : 'new',
@@ -187,9 +147,6 @@ function listConditions(r) {
   return parts;
 }
 
-/* =====================================================================
- * 共用區塊
- * ===================================================================== */
 let META = null;
 function renderHeader(meta) {
   $('#hdrInfo').innerHTML = meta.count ? esc(t('hdr.info', { date: '\u0000' })).replace('\u0000', `<time datetime="${esc(meta.latest)}">${esc(meta.latest)}</time>`) : esc(t('hdr.infoEmpty'));
@@ -198,13 +155,11 @@ function renderTabs(route, meta) {
   const cur = route.name === 'tags' ? 'tags' : 'list';
   $('#tabs').innerHTML = ['list', 'tags'].map(k => {
     const badge = k === 'list' && meta?.count ? `<span class="badge">${fmt(meta.count)}</span>` : '';
-    // 文章頁屬於收藏文章分頁：標成選中，但不是這一頁本身，不加 aria-current
     const inArticle = k === cur && route.name === 'article';
     return `<a class="tab${inArticle ? ' is-on' : ''}" href="${k === 'list' ? '#/' : '#/tags'}"${k === cur && !inArticle ? ' aria-current="page"' : ''}>${t('route.' + k)}${badge}</a>`;
   }).join('');
 }
 
-/* ===== 卡片 ===== */
 function cardHtml(a, route) {
   const sel = new Set(route?.tags || []);
   const m = a.repo_meta || {};
@@ -222,7 +177,6 @@ function cardHtml(a, route) {
   </article></li>`;
 }
 
-// 列表檢視的一列。標籤只取前 2 個：欄寬放不下更多
 function rowHtml(a, route) {
   const sel = new Set(route?.tags || []);
   const m = a.repo_meta || {};
@@ -230,20 +184,21 @@ function rowHtml(a, route) {
     m.archived ? `<span class="flag archived" title="${esc(t('flag.archivedTitle'))}">${t('flag.archived')}</span>` : '',
     a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
   ].join('');
+  const extraTags = a.tags.length > 2 ? `<li class="tag-more" aria-hidden="true">+${a.tags.length - 2}</li>` : '';
+  const starsHtml = m.stars != null ? `<span class="stars">${ICON.star}<span aria-hidden="true">${fmt(m.stars)}</span><span class="sr">${esc(t('stars.sr', { n: fmt(m.stars) }))}</span></span>` : '';
   return `<li><article class="row" data-repo="${esc(a.repo)}">
     <div class="r-rate">${ratingHtml(a.rating)}</div>
     <div class="r-main"><h3 class="name"><a href="${articleHref(a.repo)}">${esc(a.title)}</a></h3><div class="repo-name">${esc(a.repo)}</div>${flags ? `<span class="flags">${flags}</span>` : ''}</div>
     <p class="sum">${esc(a.summary)}</p>
-    <ul class="tags" aria-label="${t('card.tags')}">${a.tags.slice(0, 2).map(tag => `<li><button type="button" class="tag" data-tag="${esc(tag)}" aria-pressed="${sel.has(tag)}" title="${esc(tagTitle(tag))}"><span aria-hidden="true">#</span>${esc(tag)}<span class="sr">${esc(t('card.filterTag', { tag }))}</span></button></li>`).join('')}</ul>
-    <span class="r-stars">${m.stars != null ? `<span class="stars">${ICON.star}<span aria-hidden="true">${fmt(m.stars)}</span><span class="sr">${esc(t('stars.sr', { n: fmt(m.stars) }))}</span></span>` : ''}</span>
+    <ul class="tags" aria-label="${t('card.tags')}">${a.tags.slice(0, 2).map(tag => `<li><button type="button" class="tag" data-tag="${esc(tag)}" aria-pressed="${sel.has(tag)}" title="${esc(tagTitle(tag))}"><span aria-hidden="true">#</span>${esc(tag)}<span class="sr">${esc(t('card.filterTag', { tag }))}</span></button></li>`).join('')}${extraTags}</ul>
+    <span class="r-stars">${starsHtml}</span>
     <span class="r-date"><span aria-hidden="true">${esc(a.discovered)}</span><span class="sr">${esc(t('card.discovered', { date: a.discovered }))}</span></span>
+    <div class="r-meta">${m.stars != null ? `<span class="stars" aria-hidden="true">${ICON.star}${fmt(m.stars)}</span>` : ''}<span class="mono" aria-hidden="true">${esc(a.discovered)}</span></div>
   </article></li>`;
 }
 const itemHtml = (a, route) => listView === 'list' ? rowHtml(a, route) : cardHtml(a, route);
 
-// pageTitle：狀態佔滿整頁時為 true，標題改用可接收焦點的頁面 h2
 function emptyHtml(kind, title, text, action = '', pageTitle = false) {
-  // 插圖：error 是錯開的斷層；filter 只有地層；其他在地層上加一截岩芯。
   const G = ['#fde68a', '#fbbf24', '#f59e0b', '#b45309'];
   const art = kind === 'error'
     ? `<path d="M0 50 L58 47 L58 55 L0 58 Z" fill="${G[0]}"/><path d="M0 58 L58 55 L58 63 L0 66 Z" fill="${G[1]}"/><path d="M0 66 L58 63 L58 71 L0 73 Z" fill="${G[2]}"/><path d="M0 73 L58 71 L58 80 L0 80 Z" fill="${G[3]}"/>`
@@ -258,7 +213,6 @@ function emptyHtml(kind, title, text, action = '', pageTitle = false) {
 }
 const errorHtml = () => emptyHtml('error', t('error.title'), t('error.text'), `<button type="button" class="btn" data-retry>${t('error.retry')}</button>`, true);
 
-/* ===== 載入骨架 ===== */
 const skCards = n => `<ol class="grid" aria-hidden="true">${Array.from({ length: n }, () => `<li><div class="card sk-card">
   <span class="sk w50"></span><span class="sk h24 w70"></span><span class="sk w90"></span><span class="sk w70"></span></div></li>`).join('')}</ol>`;
 const skRows = n => `<ol class="rows" aria-hidden="true">${'<li><div class="row sk-row"><span class="sk w70"></span><span class="sk w90"></span></div></li>'.repeat(n)}</ol>`;
@@ -268,12 +222,8 @@ function skeletonHtml(route) {
   return `<div class="kpis" aria-hidden="true">${'<div class="kpi"><span class="sk w50"></span><span class="sk h24 w30"></span></div>'.repeat(4)}</div><div class="sk-gap"></div>${items}`;
 }
 
-/* =====================================================================
- * 頁面
- * ===================================================================== */
 const hasAll = (a, tags) => tags.every(x => a.tags.includes(x));
 const isRecent = a => { const d = daysAgo(a.discovered); return d >= 0 && d < RECENT_DAYS; };
-// 標籤以外的條件：推薦程度、近 30 天、已封存
 const matchesBase = (a, route) => (route.rating === 'all' || a.rating === route.rating)
   && (!route.recent || isRecent(a)) && (!route.archived || a.repo_meta?.archived === true);
 function filterItems(items, route) {
@@ -286,7 +236,6 @@ function sortItems(items, sort) {
   return [...items].sort(byNew);
 }
 
-// 數字是連到對應列表的連結；0 篇時不做成連結
 function kpisHtml(meta, items) {
   const list = { tags: [], rating: 'all', recent: false, archived: false, sort: 'new' };
   const value = (n, route, sr) => {
@@ -302,7 +251,6 @@ function kpisHtml(meta, items) {
 }
 
 function tagPanelHtml(items, route) {
-  // 計數：在目前標籤以外的條件與已選標籤之下，再加上這個標籤會剩幾篇
   const base = items.filter(a => matchesBase(a, route));
   const cats = VOCAB.categories.map(c => {
     const chips = c.tags.map(x => {
@@ -313,9 +261,26 @@ function tagPanelHtml(items, route) {
     return `<div class="tp-cat" role="group" aria-labelledby="tpc-${esc(c.key)}"><h3 id="tpc-${esc(c.key)}">${esc(LOCALE === 'en' ? c.label_en : c.label)}</h3><div class="tp-tags">${chips}</div></div>`;
   }).join('');
   const open = !!entry().tagPanel;
-  return `<section class="inset tag-panel" id="tagPanel" aria-label="${t('filter.panel')}"${open ? '' : ' hidden'}>${cats}
+  return `<section class="inset tag-panel" id="tagPanel" aria-label="${t('filter.panel')}"${open ? '' : ' hidden'}>
+    <div class="tp-head"><input type="search" id="tagFind" class="tp-search" placeholder="${esc(t('filter.tagFind'))}" aria-label="${esc(t('filter.tagFindLabel'))}" autocomplete="off" spellcheck="false"></div>
+    ${cats}
     <p class="tp-note">${t('filter.and')}</p>
     <div class="tp-foot"><button type="button" class="btn" data-tagpanel="close">${t('filter.tagsDone')}</button></div></section>`;
+}
+
+function filterTagPanel(query) {
+  const panel = $('#tagPanel');
+  if (!panel) return;
+  const term = query.trim().toLowerCase().replace(/^#/, '');
+  panel.querySelectorAll('.tp-cat').forEach(cat => {
+    let any = false;
+    cat.querySelectorAll('.tchip').forEach(chip => {
+      const hit = !term || chip.dataset.tag.toLowerCase().includes(term) || (chip.title || '').toLowerCase().includes(term);
+      chip.hidden = !hit;
+      if (hit) any = true;
+    });
+    cat.hidden = !any;
+  });
 }
 
 function filtersHtml(items, route) {
@@ -341,7 +306,6 @@ function filtersHtml(items, route) {
     </div>`;
 }
 
-// 篩選列在桌面吸頂，不能包在標題的容器裡；三塊由 CSS 畫成同一張卡。
 function headHtml({ title, desc = '', filters = '', tail = '' }) {
   const foot = filters || tail;
   return `<div class="head${foot ? ' has-foot' : ''}"><h2 tabindex="-1">${title}</h2>${desc ? `<p class="head-desc">${desc}</p>` : ''}</div>`
@@ -352,8 +316,6 @@ const listMoreHtml = (shown, total) => shown < total
   ? `<p class="list-status">${esc(t('list.progress', { shown: fmt(shown), n: fmt(total) }))}</p><button type="button" class="btn" id="moreBtn">${esc(t('list.more', { n: fmt(total - shown) }))}</button>`
   : `<p class="list-status">${esc(t('list.allShown', { n: fmt(total) }))}</p>`;
 
-// 新的項目接在清單後面，不重繪已顯示的項目，鍵盤焦點與捲動位置不受影響。
-// 按鈕給螢幕閱讀器與鍵盤使用：瀏覽模式移動閱讀位置時不一定捲動頁面，自動載入不一定會觸發。
 let moreIO = null;
 let loadMore = null;
 function watchMore(more) {
@@ -374,10 +336,8 @@ function watchMore(more) {
   if (!('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver(records => {
     if (!records.some(r => r.isIntersecting) || document.activeElement?.id === 'moreBtn') return;
-    // 上限以目前的檢視計算：返回還原的篇數可能是另一種檢視的批次，最後一批只補到上限
     const room = pageSize() * AUTO_LOAD_BATCHES - list.children.length;
     if (room <= 0 || !loadMore(Math.min(pageSize(), room))) { io.disconnect(); return; }
-    // 接上後按鈕仍在範圍內時不會再觸發，重新觀察以取得新的初始判定
     io.unobserve(box);
     io.observe(box);
   }, { rootMargin: '0px 0px 400px 0px' });
@@ -386,10 +346,8 @@ function watchMore(more) {
 }
 
 async function viewList(route, meta, all) {
-  // 網址裡不存在的標籤或推薦程度直接忽略，並把網址改回乾淨的寫法
   route.tags = route.tags.filter(x => Object.hasOwn(VOCAB.tagInfo, x));
   if (route.rating !== 'all' && !Object.hasOwn(VOCAB.rating, route.rating)) route.rating = 'all';
-  // 讀取資料期間網址已換成別頁時不改
   if (location.hash === route.hash && listHash(route) !== route.hash) history.replaceState(history.state, '', listHash(route));
   const head = { title: t('list.title'), desc: t('list.desc') };
   if (!all.length) return kpisHtml(meta, all) + headHtml(head) + emptyHtml('quiet', t('empty.zero'), t('empty.zeroText'));
@@ -397,7 +355,6 @@ async function viewList(route, meta, all) {
   const cond = listConditions(route);
   const count = esc(t('summary', { cond: cond.length ? cond.join(sep()) + sep() : '', n: '\u0000' }) + t('summary.by.' + route.sort)).replace('\u0000', `<b class="mono">${fmt(list.length)}</b>`);
   const summary = `<p class="head-count summary-line">${count}</p>`;
-  // entry().listShown 是返回時要還原的已顯示篇數；0 或沒有值表示一批
   const shown = list.slice(0, entry().listShown || pageSize());
   route.more = { items: list, route };
   const status = list.length > pageSize() ? `<div class="list-more" id="listMore">${listMoreHtml(shown.length, list.length)}</div>` : '';
@@ -418,7 +375,6 @@ async function viewTags(route, meta, all, tags) {
         <span class="n">${x.count ? esc(t('tags.count', { n: fmt(x.count) })) : t('tags.zero')}</span></div><p>${esc(en ? x.desc_en : x.desc)}</p></li>`).join('')}</ul></section>`).join('');
 }
 
-// cls：頁面上的返回按鈕用 back；文章頁固定列裡的那一份用 a-mini-back，兩者行為相同
 function backHtml(cls = 'back') {
   const from = history.state?.from;
   if (from) {
@@ -456,7 +412,6 @@ async function viewArticle(route, meta, all) {
         ${meta.repo_meta_at ? `<p class="rc-foot">${esc(t('article.repoAt', { time: fmtTime(meta.repo_meta_at, tz) }))}</p>` : ''}
         <a class="btn" href="${esc(ghUrl(a.repo))}" target="_blank" rel="noopener noreferrer">${ICON.github}${t('article.openGithub')}<span class="sr">${t('newTab')}</span></a></section>`;
   const toc = doc.toc.length ? `<nav class="panel toc a-toc" aria-labelledby="tocT"><h3 id="tocT">${t('article.toc')}</h3><ol>${doc.toc.map(x => `<li><a href="#${esc(x.id)}" data-toc="${esc(x.id)}">${esc(x.text)}</a></li>`).join('')}</ol></nav>` : '';
-  // 相關文章：共同標籤多的在前，不計狀態標籤
   const key = new Set(a.tags.filter(x => !STATUS_TAGS.has(x)));
   const related = all.filter(x => x !== a).map(x => ({ x, n: x.tags.filter(y => key.has(y)).length })).filter(r => r.n >= 2)
     .sort((p, q) => q.n - p.n || (VOCAB.rating[p.x.rating]?.rank ?? 9) - (VOCAB.rating[q.x.rating]?.rank ?? 9) || q.x.discovered.localeCompare(p.x.discovered)).slice(0, RELATED_MAX).map(r => r.x);
@@ -484,7 +439,22 @@ async function viewArticle(route, meta, all) {
     ${related.length ? `<section class="related" aria-labelledby="relT"><div class="block"><div class="block-head"><h3 id="relT">${t('article.related')}</h3><p>${t('related.desc')}</p></div></div><ol class="grid">${related.map(x => cardHtml(x, null)).join('')}</ol></section>` : ''}</div>`;
 }
 
-/* ===== 目錄：捲動時標出目前所在的段落 ===== */
+function enhanceCodeBlocks(root) {
+  root.querySelectorAll('.md pre').forEach(pre => {
+    if (pre.parentElement?.classList.contains('code-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-sm code-copy';
+    btn.setAttribute('aria-label', t('code.copyLabel'));
+    btn.innerHTML = `${UI.ICON.copy}<span>${esc(t('code.copy'))}</span>`;
+    wrap.appendChild(btn);
+  });
+}
+
 let tocObserver = null;
 let syncToc = null;
 function watchToc() {
@@ -495,10 +465,8 @@ function watchToc() {
   const ids = links.map(l => l.dataset.toc);
   const visible = new Map();
   const mark = cur => { if (cur) links.forEach(l => l.setAttribute('aria-current', String(l.dataset.toc === cur))); };
-  // 判斷範圍是吸頂列下緣，到其下可見高度的前 40%
   const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-h')) || 80;
   const bottom = Math.round((innerHeight - top) * 0.6);
-  // 判斷範圍裡沒有標題時，標已捲過判斷範圍下緣的最後一段；還沒捲到第一段時標第一段
   const passed = () => ids.filter(id => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight - bottom).at(-1) ?? ids[0];
   tocObserver = new IntersectionObserver(es => {
     es.forEach(e => visible.set(e.target.id, e.isIntersecting));
@@ -506,7 +474,6 @@ function watchToc() {
   }, { rootMargin: `-${top}px 0px -${bottom}px 0px` });
   ids.forEach(id => { const h = document.getElementById(id); if (h) tocObserver.observe(h); });
   mark(passed());
-  // 捲到頁底時，最後幾段太短，標題到不了判斷範圍：改標標題已進入畫面的最後一段
   syncToc = () => {
     if (!atPageBottom()) return;
     mark(ids.filter(id => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight).at(-1));
@@ -514,13 +481,7 @@ function watchToc() {
 }
 const atPageBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
 
-/* =====================================================================
- * 繪製流程
- * mode：'new' 新頁面（捲到頂、焦點移到標題）｜'restore' 返回（還原捲動與焦點）｜
- *       'update' 同一頁更新（保留捲動）｜'init' 第一次載入
- * ===================================================================== */
 let renderToken = 0;
-// #live 念過「載入中」：畫完時要接著念「已載入」
 let loadingAnnounced = false;
 function announceLoading() {
   $('#live').textContent = t('live.loading');
@@ -555,6 +516,7 @@ async function render(mode = 'update') {
     renderHeader(meta);
     renderTabs(route, meta);
     view.innerHTML = html;
+    if (route.name === 'article') enhanceCodeBlocks(view);
     view.removeAttribute('aria-busy');
     if (loadingAnnounced) $('#live').textContent = t('live.loaded');
     loadingAnnounced = false;
@@ -587,20 +549,18 @@ function afterPaint(mode, route, isSkeleton) {
     requestAnimationFrame(() => window.scrollTo(0, st.scrollY || 0));
   } else if (mode === 'new') {
     window.scrollTo(0, 0);
-    if (!isSkeleton) view.querySelector('h2')?.focus({ preventScroll: true });
+    if (!isSkeleton) view.querySelector('h1, h2')?.focus({ preventScroll: true });
   } else if (mode === 'init' && !isSkeleton && entry().scrollY) {
     window.scrollTo(0, entry().scrollY);
   }
 }
 
-/* ===== 吸頂高度 ===== */
 function measureSticky() {
   const subnav = $('#subnav');
   const subH = getComputedStyle(subnav).position === 'sticky' ? subnav.offsetHeight : 0;
   const filters = $('#filters');
   const desktop = matchMedia('(min-width: 721px)').matches;
   const root = document.documentElement;
-  // 文章頁的固定列是 fixed，不佔版面；捲動定位仍要讓出它的高度
   const miniH = $('.a-mini') && desktop ? parseFloat(getComputedStyle(root).getPropertyValue('--mini-h')) : 0;
   const tp = filters?.querySelector('#tagPanel');
   const filterH = filters && desktop ? filters.offsetHeight - (tp && !tp.hidden ? tp.offsetHeight : 0) : 0;
@@ -609,9 +569,9 @@ function measureSticky() {
   updateStuck();
 }
 function updateStuck() {
-  // 文章頁：標題捲出畫面之後才顯示固定列
   const mini = $('.a-mini');
-  if (mini) mini.hidden = !(matchMedia('(min-width: 721px)').matches && $('.a-head h2').getBoundingClientRect().bottom <= 0);
+  const head = $('.a-head h1, .a-head h2');
+  if (mini && head) mini.hidden = !(matchMedia('(min-width: 721px)').matches && head.getBoundingClientRect().bottom <= 0);
   const f = $('#filters');
   if (!f) return;
   const top = parseFloat(getComputedStyle(f).top) || 0;
@@ -619,15 +579,11 @@ function updateStuck() {
 }
 window.addEventListener('resize', () => { measureSticky(); watchToc(); });
 
-/* =====================================================================
- * 導覽事件
- * ===================================================================== */
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#/"]');
   if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) entry().focusHref = a.getAttribute('href');
 }, true);
 
-// 頁面內的 #段落 連結（目錄、文章內文）：只捲動到段落，不改變 hash 路由
 document.addEventListener('click', e => {
   const a = e.target.closest('#view a[href^="#"]:not([href^="#/"])');
   if (!a) return;
@@ -640,7 +596,6 @@ document.addEventListener('click', e => {
   const h = document.getElementById(id);
   if (h) { h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
 });
-// 跳到主要內容：#main 不是路由，只移動焦點
 $('.skip').addEventListener('click', e => { e.preventDefault(); $('#main').focus(); });
 
 let scrollTick = false;
@@ -666,41 +621,61 @@ window.addEventListener('hashchange', e => {
 window.addEventListener('pagehide', () => { entry().scrollY = window.scrollY; saveStore(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { entry().scrollY = window.scrollY; saveStore(); } });
 
-// 列表頁：篩選寫進網址，不新增歷史紀錄；其他頁：開一個新的列表頁。
-// focusSel 的元素不在畫面上（例如那張卡片不在第一批）時，焦點改到「選擇標籤」
 function updateList(change, focusSel) {
   const r = currentRoute.name === 'list' ? { ...currentRoute, tags: [...currentRoute.tags] } : parseRoute('#/');
   change(r);
   if (currentRoute.name !== 'list') { location.hash = listHash(r); return; }
   entry().listShown = 0;
-  scrollToListTop();
+  UI.scrollToListTop();
   history.replaceState(history.state, '', listHash(r));
   render('update').then(() => ($(focusSel) || $('[data-tagpanel="toggle"]'))?.focus({ preventScroll: true }));
 }
-// 捲到清單開頭：篩選列停在吸頂的位置。還沒捲過這個位置時不動
-function scrollToListTop() {
-  const f = $('#filters');
-  if (!f) return;
-  // 吸頂中的元素量到的是吸頂後的位置，暫時取消吸頂才量得到它在版面上的位置
-  f.style.position = 'static';
-  const y = f.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tabs-h')) || 0);
-  f.style.position = '';
-  if (window.scrollY > y) window.scrollTo(0, y);
-}
+
 function setTagPanel(open) {
   entry().tagPanel = open;
   $('#tagPanel').hidden = !open;
   const toggle = $('[data-tagpanel="toggle"]');
   toggle.setAttribute('aria-expanded', String(open));
-  if (open) $('#tagPanel .tchip:not(:disabled)')?.focus({ preventScroll: true });
-  else toggle.focus({ preventScroll: true });
+  if (open) {
+    const find = $('#tagFind');
+    if (find) { find.value = ''; filterTagPanel(''); find.focus({ preventScroll: true }); }
+    else $('#tagPanel .tchip:not(:disabled)')?.focus({ preventScroll: true });
+  } else {
+    toggle.focus({ preventScroll: true });
+  }
   measureSticky();
 }
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'tagFind') filterTagPanel(e.target.value);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (e.target.id === 'tagFind' && e.target.value) {
+    e.preventDefault();
+    e.target.value = '';
+    filterTagPanel('');
+    return;
+  }
+  const tp = $('#tagPanel');
+  if (tp && !tp.hidden) setTagPanel(false);
+});
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.rating) {
+  if (b.classList.contains('code-copy')) {
+    const code = b.closest('.code-wrap')?.querySelector('pre')?.textContent || '';
+    UI.copyText(code).then(ok => {
+      if (!ok) return;
+      clearTimeout(b._copyTimer);
+      b.innerHTML = `${UI.ICON.check}<span>${esc(t('code.copied'))}</span>`;
+      $('#live').textContent = t('code.copied');
+      b._copyTimer = setTimeout(() => {
+        b.innerHTML = `${UI.ICON.copy}<span>${esc(t('code.copy'))}</span>`;
+      }, 1800);
+    });
+  } else if (b.dataset.rating) {
     updateList(r => { r.rating = b.dataset.rating; }, `[data-rating="${CSS.escape(b.dataset.rating)}"]`);
   } else if (b.dataset.sort) {
     updateList(r => { r.sort = b.dataset.sort; }, `[data-sort="${b.dataset.sort}"]`);
@@ -709,7 +684,7 @@ document.addEventListener('click', e => {
     listView = b.dataset.view;
     try { localStorage.setItem(VIEW_KEY, listView); } catch (e) {}
     entry().listShown = 0;
-    render('update').then(() => { scrollToListTop(); $(`[data-view="${listView}"]`)?.focus({ preventScroll: true }); });
+    render('update').then(() => { UI.scrollToListTop(); $(`[data-view="${listView}"]`)?.focus({ preventScroll: true }); });
   } else if (b.dataset.tag) {
     const tag = b.dataset.tag, inPanel = !!b.closest('#tagPanel'), item = b.closest('.card, .row');
     updateList(r => { r.tags = r.tags.includes(tag) ? r.tags.filter(x => x !== tag) : [...r.tags, tag]; },
@@ -729,51 +704,18 @@ document.addEventListener('click', e => {
     history.back();
   } else if (b.hasAttribute('data-retry')) {
     announceLoading();
-    render('update').then(() => $('#view h2')?.focus({ preventScroll: true }));
+    render('update').then(() => $('#view h1, #view h2')?.focus({ preventScroll: true }));
   }
 });
-// 焦點在標籤面板或篩選列時，Esc 才關閉面板；搜尋框的 Esc 只關搜尋下拉
-document.addEventListener('keydown', e => {
-  const tp = $('#tagPanel'), el = document.activeElement;
-  if (e.key === 'Escape' && tp && !tp.hidden && (tp.contains(el) || $('#filters').contains(el))) setTagPanel(false);
-});
 
-/* =====================================================================
- * 主題：跟隨系統 → 淺色 → 深色
- * ===================================================================== */
-const THEMES = ['auto', 'light', 'dark'];
-let theme = 'auto';
-try { const v = localStorage.getItem('starcore-theme'); if (THEMES.includes(v)) theme = v; } catch (e) {}
-function applyTheme() {
-  if (theme === 'auto') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', theme);
-  const name = t('theme.' + theme);
-  const btn = $('#themeBtn');
-  btn.innerHTML = ICON[theme] + `<span class="sr">${esc(t('theme.label', { name }))}</span>`;
-  btn.title = t('theme.title', { name });
-}
-$('#themeBtn').addEventListener('click', () => {
-  document.documentElement.classList.add('no-transition');
-  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('no-transition')));
-  theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-  try { theme === 'auto' ? localStorage.removeItem('starcore-theme') : localStorage.setItem('starcore-theme', theme); } catch (e) {}
-  applyTheme();
-  $('#live').textContent = t('theme.label', { name: t('theme.' + theme) });
-});
-
-/* =====================================================================
- * 搜尋：比對標題、repo、摘要、標籤與內文；內文在 search.json，搜尋框第一次取得焦點時才下載
- * ===================================================================== */
-const q = $('#q'), panel = $('#qPanel'), listEl = $('#qList'), foot = $('#qFoot');
-let idxState = 'idle', idxRows = null, results = [], active = -1;
-let bodyFailed = false;  // search.json 讀不到：照常搜尋，只是不比對內文
-let dismissed = false;   // 下拉選單被 Esc 關閉，輸入或重新聚焦前不自動打開
+/* ===== 搜尋 ===== */
+let idxState = 'idle', idxRows = null, bodyFailed = false;
+let searchCtrl = null;
 function loadIndex() {
   if (idxState === 'loading' || idxState === 'ready') return;
   idxState = 'loading';
-  // 格式不對的 search.json 也算讀不到；移出快取，重試時才會重新下載
   const body = getData('search').then(s => new Map(s.items.map(x => [x.repo, String(x.text)])))
-    .catch(() => { cache.delete('search'); return null; });
+    .catch(() => { dataCache.delete('search'); return null; });
   Promise.all([getData('articles'), getData('tags'), body]).then(([d, tags, texts]) => {
     setVocab(tags);
     idxRows = d.items.map(a => {
@@ -782,97 +724,57 @@ function loadIndex() {
     });
     bodyFailed = !texts;
     idxState = 'ready';
-  }).catch(() => { idxState = 'error'; }).then(() => {
-    // 讀取期間焦點離開或按了 Esc 時，不重新打開下拉選單
-    if (document.activeElement === q && !dismissed && q.value.trim()) updateSearch();
-  });
+  }).catch(() => { idxState = 'error'; }).then(() => searchCtrl?.notifyLoaded());
 }
-// 在原字串上不分大小寫地找 term。toLowerCase 會改變部分字元的長度（例如 İ），小寫字串的位置不能拿來切原字串。
-const findTerm = (text, term) => new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu').exec(text);
-function markText(text, term) {
-  const m = findTerm(text, term);
-  if (!m) return esc(text);
-  return esc(text.slice(0, m.index)) + '<mark>' + esc(m[0]) + '</mark>' + esc(text.slice(m.index + m[0].length));
-}
-function snippet(text, term) {
-  const start = Math.max(0, (findTerm(text, term)?.index ?? 0) - 24);
-  return (start > 0 ? '…' : '') + markText(text.slice(start, start + 90), term);
-}
-function openPanel() { panel.hidden = false; q.setAttribute('aria-expanded', 'true'); }
-function updateSearch() {
-  const raw = q.value.trim(), term = raw.toLowerCase().replace(/^#/, '');
-  if (!term) { closeSearch(); return; }
-  results = []; active = -1;
-  if (idxState !== 'ready') {
-    listEl.innerHTML = '';
-    foot.innerHTML = idxState === 'error'
-      ? `<div class="dd-empty"><span>${t('search.failed')}</span><button type="button" class="btn" id="qRetry">${t('error.retry')}</button></div>`
-      : `<div class="dd-empty">${t('search.loading')}</div>`;
-    if (idxState === 'idle') loadIndex();
-    openPanel(); syncActive();
-    return;
-  }
-  // 排序：標題或 repo 開頭 > 標題或 repo 包含 > 標籤完全相同 > 摘要包含 > 內文包含；同級依推薦程度、再依發現日期
-  const scored = [];
-  for (const r of idxRows) {
-    let score = -1, snip = '';
-    if (r.title.startsWith(term) || r.repo.split('/')[1].startsWith(term)) score = 0;
-    else if (r.title.includes(term) || r.repo.includes(term)) score = 1;
-    else if (r.a.tags.includes(term)) { score = 2; snip = '#' + esc(term); }
-    else if (r.sum.includes(term)) { score = 3; snip = snippet(r.a.summary, term); }
-    else if (term.length >= 2 && r.text.includes(term)) { score = 4; snip = snippet(r.raw, term); }
-    if (score >= 0) scored.push({ r, score, snip });
-  }
-  scored.sort((x, y) => x.score - y.score || (VOCAB.rating[x.r.a.rating]?.rank ?? 9) - (VOCAB.rating[y.r.a.rating]?.rank ?? 9) || y.r.a.discovered.localeCompare(x.r.a.discovered));
-  results = scored.slice(0, MAX_RESULTS);
-  active = results.length ? 0 : -1;
-  listEl.innerHTML = results.map(({ r, snip }, i) => `<li class="dd-item" role="option" id="opt${i}" aria-selected="${i === active}" data-repo="${esc(r.a.repo)}">
-      <span class="dd-name">${markText(r.a.title, term)}</span>${ratingHtml(r.a.rating)}
-      <span class="dd-repo">${markText(r.a.repo, term)}</span>${snip ? `<span class="dd-snip">${snip}</span>` : ''}</li>`).join('');
-  foot.innerHTML = (!results.length
+
+searchCtrl = UI.createSearch({
+  root: $('.search'),
+  input: $('#q'),
+  panel: $('#qPanel'),
+  listEl: $('#qList'),
+  footEl: $('#qFoot'),
+  clearBtn: $('#qClear'),
+  kbdEl: $('.search .kbd'),
+  loadIndex,
+  getState: () => idxState,
+  resetIndex: () => { idxState = 'idle'; },
+  maxResults: MAX_RESULTS,
+  openHref: href => { location.hash = href; },
+  t,
+  liveEl: $('#live'),
+  search: terms => {
+    const scored = [];
+    for (const r of idxRows) {
+      let worst = -1, snip = '';
+      let ok = true;
+      for (const term of terms) {
+        let s = -1;
+        if (r.title.startsWith(term) || r.repo.split('/')[1].startsWith(term)) s = 0;
+        else if (r.title.includes(term) || r.repo.includes(term)) s = 1;
+        else if (r.a.tags.includes(term)) { s = 2; if (!snip) snip = '#' + esc(term); }
+        else if (r.sum.includes(term)) { s = 3; if (!snip) snip = UI.snippet(r.a.summary, terms); }
+        else if ((term.length >= 2 || UI.isCjk(term)) && r.text.includes(term)) { s = 4; if (!snip) snip = UI.snippet(r.raw, terms); }
+        if (s < 0) { ok = false; break; }
+        if (s > worst) worst = s;
+      }
+      if (ok) scored.push({ r, score: worst, snip });
+    }
+    scored.sort((x, y) => x.score - y.score || (VOCAB.rating[x.r.a.rating]?.rank ?? 9) - (VOCAB.rating[y.r.a.rating]?.rank ?? 9) || y.r.a.discovered.localeCompare(x.r.a.discovered));
+    return scored;
+  },
+  renderItem: ({ r, snip }, i, isActive, terms) => `<li class="dd-item" role="option" id="opt${i}" aria-selected="${isActive}" data-repo="${esc(r.a.repo)}">
+    <a class="dd-link" href="${articleHref(r.a.repo)}" tabindex="-1">
+      <span class="dd-name">${UI.markText(r.a.title, terms)}</span>${ratingHtml(r.a.rating)}
+      <span class="dd-repo">${UI.markText(r.a.repo, terms)}</span>${snip ? `<span class="dd-snip">${snip}</span>` : ''}
+    </a></li>`,
+  renderFooter: ({ total, shown, raw, maxResults }) => (!shown
     ? `<div class="dd-empty">${esc(t('search.none', { q: raw }))}</div>`
-    : `<div class="dd-foot">${t('search.count', { n: fmt(scored.length) })}${scored.length > MAX_RESULTS ? t('search.first', { m: MAX_RESULTS }) : ''}${t('search.hint')}</div>`)
-    + (bodyFailed ? `<div class="dd-note"><span>${t('search.bodyFailed')}</span><button type="button" class="btn" id="qRetry">${t('error.retry')}</button></div>` : '');
-  openPanel(); syncActive();
-  $('#live').textContent = results.length ? t('search.live', { n: scored.length }) : t('search.liveNone');
-}
-function syncActive() {
-  listEl.querySelectorAll('.dd-item').forEach((li, i) => li.setAttribute('aria-selected', i === active));
-  if (active >= 0) { q.setAttribute('aria-activedescendant', 'opt' + active); $('#opt' + active).scrollIntoView({ block: 'nearest' }); }
-  else q.removeAttribute('aria-activedescendant');
-}
-function closeSearch() { panel.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); active = -1; }
-function openArticle(repo) { closeSearch(); q.value = ''; q.blur(); location.hash = articleHref(repo); }
-
-q.addEventListener('focus', () => { dismissed = false; loadIndex(); if (q.value.trim()) updateSearch(); });
-q.addEventListener('input', () => { dismissed = false; updateSearch(); });
-q.addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown' && results.length) { active = (active + 1) % results.length; syncActive(); e.preventDefault(); }
-  else if (e.key === 'ArrowUp' && results.length) { active = (active - 1 + results.length) % results.length; syncActive(); e.preventDefault(); }
-  else if (e.key === 'Enter' && active >= 0) { openArticle(results[active].r.a.repo); e.preventDefault(); }
-  else if (e.key === 'Escape') { dismissed = true; if (!panel.hidden) closeSearch(); else { q.value = ''; q.blur(); } }
-});
-panel.addEventListener('mousedown', e => {
-  const li = e.target.closest('.dd-item');
-  if (li) { e.preventDefault(); openArticle(li.dataset.repo); return; }
-  if (e.target.closest('#qRetry')) e.preventDefault(); // 焦點留在搜尋框
-});
-// 用 click 而不是 mousedown，鍵盤操作按鈕時也會觸發。
-panel.addEventListener('click', e => {
-  if (e.target.closest('#qRetry')) { idxState = 'idle'; loadIndex(); updateSearch(); q.focus(); }
-});
-listEl.addEventListener('mousemove', e => { const li = e.target.closest('.dd-item'); if (li) { active = [...listEl.children].indexOf(li); syncActive(); } });
-document.addEventListener('mousedown', e => { if (!e.target.closest('.search')) closeSearch(); });
-$('.search').addEventListener('focusout', e => { if (!e.currentTarget.contains(e.relatedTarget)) closeSearch(); });
-document.addEventListener('keydown', e => {
-  if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); q.focus(); }
+    : `<div class="dd-foot">${t('search.count', { n: fmt(total) })}${total > maxResults ? t('search.first', { m: maxResults }) : ''}${t('search.hint')}</div>`)
+    + (bodyFailed ? `<div class="dd-note"><span>${t('search.bodyFailed')}</span><button type="button" class="btn" id="qRetry">${t('error.retry')}</button></div>` : ''),
 });
 
-/* =====================================================================
- * 啟動
- * ===================================================================== */
-applyStaticText();
-applyTheme();
+UI.applyStaticText(t);
+UI.initTheme({ storageKey: 'starcore-theme', btn: $('#themeBtn'), t, liveEl: $('#live'), icons: ICON });
 if (!history.state?.id) history.replaceState({ id: newId(), from: null }, '');
 prevEntryId = history.state.id;
 render('init');

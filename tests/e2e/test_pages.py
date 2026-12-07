@@ -1392,3 +1392,67 @@ def test_card_tags_sit_above_the_footer(page: Page, base_url: str) -> None:
       c.querySelector('.c-foot').getBoundingClientRect().top
         - c.querySelector('.tags').getBoundingClientRect().bottom)""")
     assert len(set(gaps)) == 1, f"每張卡的標籤都貼在頁尾上方 {gaps}"
+
+
+def test_tag_panel_quick_filter_hides_non_matching_tags(page: Page, base_url: str) -> None:
+    """標籤面板內的快速搜尋欄即時篩選標籤與分類。"""
+    goto(page, base_url)
+    page.click('[data-tagpanel="toggle"]')
+    find = page.locator("#tagFind")
+    expect(find).to_be_focused()
+    find.fill("dev")
+    expect(page.locator('#tagPanel [data-tag="devops"]')).to_be_visible()
+    expect(page.locator('#tagPanel [data-tag="ai"]')).to_be_hidden()
+    find.press("Escape")
+    expect(find).to_have_value("")
+    expect(page.locator('#tagPanel [data-tag="ai"]')).to_be_visible()
+
+
+def test_mobile_list_view_shows_stars_and_date(open_page: OpenPage, base_url: str) -> None:
+    """手機列表檢視保留精簡的 star 與日期列。"""
+    page = open_page(390, 800)
+    goto(page, base_url)
+    page.click('[data-view="list"]')
+    meta = page.locator("#listItems .row .r-meta").first
+    expect(meta).to_be_visible()
+    expect(meta).to_contain_text("202")
+
+
+def test_search_clear_and_multiword_match(page: Page, base_url: str) -> None:
+    """搜尋框清除按鈕與多詞交集比對正常運作。"""
+    goto(page, base_url)
+    q = page.locator("#q")
+    clear = page.locator("#qClear")
+    expect(clear).to_be_hidden()
+    q.fill("nginx devops")
+    expect(clear).to_be_visible()
+    items = page.locator("#qList .dd-item")
+    expect(items.first.locator("a.dd-link")).to_have_attribute("href", "#/a/nginx/nginx")
+    clear.click()
+    expect(q).to_have_value("")
+    expect(clear).to_be_hidden()
+    expect(page.locator("#qPanel")).to_be_hidden()
+
+
+def test_article_code_block_has_copy_button(open_page: OpenPage, server_url: str) -> None:
+    """文章內的程式碼區塊提供複製按鈕並回報狀態。"""
+    page = open_page(1440, 900)
+    page.add_init_script(
+        "Object.defineProperty(navigator, 'clipboard', "
+        "{ value: { writeText: t => { window.__copied = t; return Promise.resolve(); } } });"
+    )
+
+    def inject_code(route: Route) -> None:
+        resp = route.fetch()
+        data = resp.json()
+        if "<pre>" not in data["html"]:
+            data["html"] += "<pre><code>echo starcore</code></pre>"
+        route.fulfill(response=resp, json=data)
+
+    page.route("**/data/articles/nginx/nginx.json", inject_code)
+    goto(page, f"{server_url}zh/#/a/nginx/nginx")
+    btn = page.locator(".md .code-copy").first
+    expect(btn).to_be_visible()
+    btn.click()
+    expect(btn).to_contain_text("已複製")
+    assert page.evaluate("window.__copied")

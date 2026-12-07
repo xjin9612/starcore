@@ -47,12 +47,16 @@ DYNAMIC_KEYS = {
 
 
 def used_keys() -> set[str]:
-    app = (WEB / "app.js").read_text(encoding="utf-8")
+    app = (
+        (WEB / "app.js").read_text(encoding="utf-8")
+        + "\n"
+        + (WEB / "shared" / "shell.js").read_text(encoding="utf-8")
+    )
     html = (WEB / "index.html").read_text(encoding="utf-8")
     prefixes = set(re.findall(r"\bt\('([\w.]+)'\s*\+", app))
     assert prefixes == set(DYNAMIC_KEYS), "app.js 組 key 的前綴有變，更新 DYNAMIC_KEYS"
     used = set(re.findall(r"\bt\('([\w.]+)'[,)]", app))
-    used |= set(re.findall(r"data-i18n(?:-aria|-placeholder)?=\"([\w.]+)\"", html))
+    used |= set(re.findall(r"data-i18n(?:-aria|-placeholder|-title)?=\"([\w.]+)\"", html))
     for keys in DYNAMIC_KEYS.values():
         used |= keys
     return used

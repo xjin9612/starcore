@@ -24,7 +24,7 @@ starcore 是作者整理的 GitHub 項目評測文章站：每篇文章介紹一
 - 建置（Python）只有一個外部相依：markdown-it-py，用來把文章轉成 HTML。
 - 主題預設跟隨 `prefers-color-scheme`，頁首按鈕可以固定成淺色或深色，存在 `localStorage['starcore-theme']`。
 - 寬度支援 360px 到 2560px。介面語言在建置時決定（`zh-TW` 或 `en`），畫面上不提供切換。文章內容固定是繁中。
-- 設計 token 在 `web/style.css` 開頭的 `:root`，淺色與深色主題各一組。
+- 基礎灰階與共用元件定義在 `web/shared/base.css`（共用工具在 `web/shared/shell.js`），本站主色 token 與專屬樣式覆寫在 `web/style.css` 開頭的 `:root`，淺色與深色主題各一組。
 
 ## 內容原則
 
