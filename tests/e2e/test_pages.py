@@ -34,7 +34,7 @@ CJK = re.compile(r"[㐀-鿿＀-￯　-〿]")
 # 英文介面檢查：文章標題、摘要、內文是作者寫的內容，不算介面文字。
 NO_CJK_JS = """() => {
   const c = document.body.cloneNode(true);
-  c.querySelectorAll('.name,.sum,.md,.toc ol,.a-head h2,.a-mini-title,.a-sum,.dd-name,.dd-snip')
+  c.querySelectorAll('.name,.sum,.md,.toc ol,.a-head h1,.a-mini-title,.a-sum,.dd-name,.dd-snip')
     .forEach(e => e.remove());
   const attrs = [...c.querySelectorAll('[aria-label],[title],[placeholder]')].map(e =>
     ['aria-label', 'title', 'placeholder'].map(a => e.getAttribute(a)).join(' '));
@@ -271,14 +271,14 @@ def test_article_and_back(open_page: OpenPage, base_url: str) -> None:
     link = page.locator("#view .card .name a").nth(4)
     href = link.get_attribute("href")
     link.click()
-    expect(page.locator(".a-head h2")).to_be_visible()
+    expect(page.locator(".a-head h1")).to_be_visible()
     loaded(page)
     assert "/a/" in page.url, "開啟文章"
     back = page.inner_text(".back")
     assert "收藏文章（ai）" in back.replace(" ", ""), "返回文字含篩選條件 " + back
-    assert page.locator(".md h3").count() >= 6, "內文標題層級"
-    assert page.locator(".md h1, .md h2").count() == 0, "內文標題層級"
-    assert page.locator(".toc a").count() == page.locator(".md h3[id]").count(), "目錄與段落一致"
+    assert page.locator(".md h2").count() >= 6, "內文標題層級"
+    assert page.locator(".md h1").count() == 0, "內文標題層級"
+    assert page.locator(".toc a").count() == page.locator(".md h2[id]").count(), "目錄與段落一致"
     assert page.locator(".repo-card dd").count() == 5, "repo 資訊卡"
     page.click(".back")
     expect(page).to_have_url(re.compile(r"#/\?tags=ai$"))
@@ -322,7 +322,7 @@ def test_archived_note(page: Page, base_url: str) -> None:
 
 def test_case_insensitive_article_url(page: Page, base_url: str) -> None:
     goto(page, base_url + "#/a/NGINX/NGINX")
-    assert page.inner_text(".a-head h2") == "NGINX", "網址大小寫不同也找得到"
+    assert page.inner_text(".a-head h1") == "NGINX", "網址大小寫不同也找得到"
 
 
 def test_article_not_found(page: Page, base_url: str) -> None:
@@ -680,7 +680,7 @@ def test_long_back_label_fits_360px(open_page: OpenPage, server_url: str, site: 
     page = open_page(360, 800)
     goto(page, f"{server_url}{site}/#/?tags=ai,python&rating=watch")
     page.locator("#view .card .name a").first.click()
-    expect(page.locator(".a-head h2")).to_be_visible()
+    expect(page.locator(".a-head h1")).to_be_visible()
     sw = page.evaluate("document.documentElement.scrollWidth")
     assert sw <= 360, f"返回按鈕的文字含篩選條件時不超出版面 {site} {sw}"
 
@@ -700,7 +700,7 @@ def test_article_page_has_three_columns_on_wide_screens(
 ) -> None:
     page = open_page(width, 800)
     goto(page, f"{server_url}zh/#/a/nginx/nginx")
-    expect(page.locator(".a-head h2")).to_be_visible()
+    expect(page.locator(".a-head h1")).to_be_visible()
     b = page.evaluate(ARTICLE_BOXES_JS)
     wrap, toc, head, side, body = b[".wrap"], b[".a-toc"], b[".a-head"], b[".a-side"], b[".md"]
     assert abs(toc["x"] - wrap["x"]) < 1, "目錄貼齊內容區左緣"
@@ -718,7 +718,7 @@ def test_article_page_has_three_columns_on_wide_screens(
 def test_article_page_moves_toc_under_repo_info(open_page: OpenPage, server_url: str) -> None:
     page = open_page(1200, 800)
     goto(page, f"{server_url}zh/#/a/nginx/nginx")
-    expect(page.locator(".a-head h2")).to_be_visible()
+    expect(page.locator(".a-head h1")).to_be_visible()
     b = page.evaluate(ARTICLE_BOXES_JS)
     head, side, toc, body = b[".a-head"], b[".a-side"], b[".a-toc"], b[".md"]
     assert abs(toc["x"] - side["x"]) < 1 and toc["y"] >= side["y"] + side["h"], (
@@ -733,7 +733,7 @@ def test_article_page_single_column(
 ) -> None:
     page = open_page(width, 800)
     goto(page, f"{server_url}zh/#/a/nginx/nginx")
-    expect(page.locator(".a-head h2")).to_be_visible()
+    expect(page.locator(".a-head h1")).to_be_visible()
     b = page.evaluate(ARTICLE_BOXES_JS)
     head, side, toc, body = b[".a-head"], b[".a-side"], b[".a-toc"], b[".md"]
     assert side["y"] >= head["y"] + head["h"], "repo 資訊在標頭卡之後"
@@ -750,7 +750,7 @@ def test_mini_bar_appears_after_the_title_scrolls_away(
 ) -> None:
     page = open_page(1440, 700)
     goto(page, f"{server_url}zh/#/a/nginx/nginx")
-    expect(page.locator(".a-head h2")).to_be_visible()
+    expect(page.locator(".a-head h1")).to_be_visible()
     mini = page.locator(".a-mini")
     expect(mini).to_be_hidden()
     page.evaluate("window.scrollTo(0, 400)")
@@ -1353,7 +1353,7 @@ def test_article_details_match_prototype(open_page: OpenPage, server_url: str) -
     expect(page.locator(".tab.is-on")).to_have_text(re.compile("收藏文章"))
     expect(page.locator(".tab[aria-current]")).to_have_count(0)
     expect(page.locator(".toc a").first).to_have_attribute("aria-current", "true")
-    expect(page.locator(".repo-card h3")).to_have_css("border-bottom-width", "1px")
+    expect(page.locator(".repo-card h2")).to_have_css("border-bottom-width", "1px")
     expect(page.locator(".repo-card dd").first).to_have_css("text-align", "right")
     dt, dd = (page.locator(f".repo-card {s}").first.bounding_box() for s in ("dt", "dd"))
     assert dt and dd and dt["x"] + dt["width"] == dd["x"], "分隔線從標籤連到值，中間不斷開"
@@ -1456,3 +1456,20 @@ def test_article_code_block_has_copy_button(open_page: OpenPage, server_url: str
     btn.click()
     expect(btn).to_contain_text("已複製")
     assert page.evaluate("window.__copied")
+
+
+@pytest.mark.parametrize("route", ["#/", "#/tags", "#/a/nginx/nginx"])
+def test_every_route_has_single_h1_and_unbroken_headings(
+    page: Page, base_url: str, route: str
+) -> None:
+    """每個頁面只有一個 h1，且可見標題不跳級。"""
+    goto(page, base_url + route)
+    levels: list[int] = page.evaluate(
+        "[...document.querySelectorAll('#view h1, #view h2, #view h3, #view h4')]"
+        ".filter(e => e.offsetParent !== null || e.classList.contains('sr'))"
+        ".map(e => Number(e.tagName[1]))"
+    )
+    assert levels.count(1) == 1
+    assert levels[0] == 1
+    for i in range(len(levels) - 1):
+        assert levels[i + 1] <= levels[i] + 1, f"{route} skipped heading level: {levels}"

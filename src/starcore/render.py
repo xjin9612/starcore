@@ -73,8 +73,8 @@ def images(md_text: str) -> list[str]:
 def render_body(md_text: str) -> tuple[str, list[TocEntry]]:
     """回傳 (HTML, 目錄)。
 
-    第一個 # 標題（在其他標題之前）不輸出，由頁面顯示；其餘標題下移一級，## 成為 h3。
-    每個 ## 產生 id 與目錄項目。外部連結另開分頁，表格包一層可水平捲動的 div。
+    第一個 # 標題（在其他標題之前）不輸出，由頁面 h1 顯示；其餘內文標題維持自身層級，
+    次要 # 下移為 h2。每個 ## 產生 id 與目錄項目。外部連結另開分頁，表格包一層可水平捲動的 div。
     """
     md = _markdown()
     tokens = md.parse(md_text)
@@ -98,7 +98,8 @@ def render_body(md_text: str) -> tuple[str, list[TocEntry]]:
                     slug = slugify(text, used)
                     tok.attrSet("id", slug)
                     toc.append(TocEntry(slug, text))
-            tok.tag = f"h{min(int(tok.tag[1]) + 1, 6)}"
+            if tok.tag == "h1":
+                tok.tag = "h2"
         if tok.type == "inline":
             for child in tok.children or []:
                 if child.type == "link_open" and _external(str(child.attrGet("href") or "")):

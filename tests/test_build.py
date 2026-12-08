@@ -83,7 +83,7 @@ def test_good_article(tmp_path: Path, vocab: Vocab) -> None:
     assert a["repo_meta"] == {"stars": 5, "archived": True}
     doc = read(tmp_path / "out/articles/o/demo.json")
     html = doc["html"]
-    assert "<h1" not in html and "<h2" not in html  # # 標題不輸出，## 下移成 h3
+    assert "<h1" not in html and "<h2" in html  # # 標題不輸出，## 維持為 h2
     assert "<script>" not in html and "&lt;script&gt;" in html
     assert 'target="_blank" rel="noopener noreferrer"' in html
     assert "<code>code</code>" in html and 'class="md-table"' in html
@@ -264,7 +264,7 @@ def test_headings_and_links() -> None:
         "[in](#x) [ftp](ftp://e.com) [js](javascript:alert(1)) [rel](docs/a.md)\n"
     )
     html, toc = render_body(md)
-    assert '<h3 id="a">A</h3>' in html and "<h4>B</h4>" in html and "<h2>Later</h2>" in html
+    assert '<h2 id="a">A</h2>' in html and "<h3>B</h3>" in html and "<h2>Later</h2>" in html
     assert "<h6>F</h6>" in html
     assert '<a href="#x">in</a>' in html and "target" not in html
     assert '<a href="docs/a.md">rel</a>' in html

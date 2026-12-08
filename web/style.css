@@ -54,8 +54,8 @@ body:has(.a-page) .subnav { position: static; }
 .tp-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tp-search { height: 36px; width: 100%; max-width: 300px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
 .tp-cat { display: grid; grid-template-columns: 9em 1fr; gap: 8px 12px; align-items: start; }
-.tp-cat h3 { margin: 6px 0 0; font-size: 14px; color: var(--muted); font-weight: 600; }
-.tp-cat h3 small { display: block; font-weight: 500; }
+.tp-cat h2, .tp-cat h3 { margin: 6px 0 0; font-size: 14px; color: var(--muted); font-weight: 600; }
+.tp-cat h2 small, .tp-cat h3 small { display: block; font-weight: 500; }
 .tp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tchip { height: 32px; padding: 0 10px; border-radius: var(--radius-pill); border: 1px solid var(--control-border); background: transparent; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; white-space: nowrap; }
 .tchip:hover { background: var(--accent-soft); }
@@ -129,8 +129,8 @@ body:has(.a-page) .subnav { position: static; }
 
 /* 標籤總覽 */
 .tag-cat { overflow: hidden; }
-.tag-cat h3 { flex: 1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.tag-cat h3 small { margin-left: auto; font-size: 14px; line-height: 22px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.tag-cat h2, .tag-cat h3 { flex: 1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tag-cat h2 small, .tag-cat h3 small { margin-left: auto; font-size: 14px; line-height: 22px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 .tag-list { list-style: none; margin: 0 -1px -1px 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--border); }
 .tag-card { position: relative; display: grid; align-content: start; gap: 2px; padding: 10px 16px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .tc-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; }
@@ -165,7 +165,7 @@ body:has(.a-page) .subnav { position: static; }
 .info a { font-weight: 600; text-underline-offset: 3px; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; }
 .repo-card { padding: 0; }
-.repo-card h3 { margin: 0; padding: 12px 18px; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--ink); }
+.repo-card h2, .repo-card h3 { margin: 0; padding: 12px 18px; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--ink); }
 .repo-card dl { margin: 0; padding: 6px 18px 0; display: grid; grid-template-columns: max-content 1fr; font-size: 14px; }
 .repo-card :is(dt, dd) { padding: 7px 0; border-bottom: 1px solid var(--border); }
 .repo-card :is(dt, dd):nth-last-child(-n + 2) { border-bottom: 0; }
@@ -176,7 +176,7 @@ body:has(.a-page) .subnav { position: static; }
 .repo-card .btn { margin: 10px 18px 14px; width: calc(100% - 36px); justify-content: center; height: 36px; }
 .repo-card .rc-missing { padding: 12px 18px 14px; }
 .toc { padding: 10px 8px; }
-.toc h3 { margin: 0 0 6px 10px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.toc h2, .toc h3 { margin: 0 0 6px 10px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .toc a { display: block; padding: 5px 10px; border-radius: var(--radius-sm); text-decoration: none; font-size: 14px; color: var(--muted); }
 .toc a:hover { color: var(--ink); background: var(--accent-soft); }
@@ -184,10 +184,10 @@ body:has(.a-page) .subnav { position: static; }
 
 /* 文章內文：維持填滿欄寬 */
 .md { padding: 20px 24px 8px; overflow-wrap: anywhere; }
-.md h3 { font-size: 22px; line-height: 30px; margin: 32px 0 12px; scroll-margin-top: 4px; }
+.md h2 { font-size: 22px; line-height: 30px; margin: 32px 0 12px; scroll-margin-top: 4px; }
 .md > :first-child { margin-top: 0; }
-.md h4 { font-size: 18px; line-height: 26px; margin: 24px 0 8px; }
-.md h5 { font-size: 16px; margin: 20px 0 6px; }
+.md h3 { font-size: 18px; line-height: 26px; margin: 24px 0 8px; }
+.md h4 { font-size: 16px; margin: 20px 0 6px; }
 .md p, .md ul, .md ol { margin: 0 0 12px; line-height: 1.7; }
 .md ul, .md ol { padding-left: 1.4em; }
 .md li { margin: 4px 0; }

@@ -56,6 +56,8 @@ def used_keys() -> set[str]:
     prefixes = set(re.findall(r"\bt\('([\w.]+)'\s*\+", app))
     assert prefixes == set(DYNAMIC_KEYS), "app.js 組 key 的前綴有變，更新 DYNAMIC_KEYS"
     used = set(re.findall(r"\bt\('([\w.]+)'[,)]", app))
+    for a, b in re.findall(r"\bt\([^()]*\?\s*'([\w.]+)'\s*:\s*'([\w.]+)'", app):
+        used.update((a, b))
     used |= set(re.findall(r"data-i18n(?:-aria|-placeholder|-title)?=\"([\w.]+)\"", html))
     for keys in DYNAMIC_KEYS.values():
         used |= keys

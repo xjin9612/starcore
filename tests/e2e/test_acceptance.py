@@ -156,14 +156,14 @@ def test_retry_after_load_failure(page: Page, base_url: str, trackers: dict[Page
     expect(page.locator("[data-retry]")).to_be_visible()
     page.evaluate(LIVE_LOG_JS)
     page.click("[data-retry]")
-    expect(page.locator("#view h2")).to_be_focused()
-    expect(page.locator("#view h2")).to_have_text("資料讀取失敗")
+    expect(page.locator("#view h1")).to_be_focused()
+    expect(page.locator("#view h1")).to_have_text("資料讀取失敗")
     page.wait_for_function("liveLog.at(-1) === '資料讀取失敗'")
     assert page.evaluate("liveLog[0]") == "載入中", "再次失敗也要重新念出"
     page.unroute("**/data/**")
     page.click("[data-retry]")
     expect_cards(page, 10)
-    expect(page.locator("#view h2")).to_be_focused()
+    expect(page.locator("#view h1")).to_be_focused()
     expect(page.locator("#live")).to_have_text("已載入")
     trackers[page].errors.clear()
     trackers[page].failed.clear()
@@ -211,9 +211,9 @@ def test_fast_load_never_shows_skeleton(page: Page, base_url: str) -> None:
 def test_tags_overview(page: Page, base_url: str) -> None:
     goto(page, base_url + "#/tags")
     headings = page.evaluate(
-        "[...document.querySelectorAll('.tag-cat h3')].map(h => h.firstChild.textContent)"
+        "[...document.querySelectorAll('.tag-cat h2')].map(h => h.firstChild.textContent)"
     )
-    expect(page.locator(".tag-cat h3 small")).to_have_text(["每篇至少選一個"])
+    expect(page.locator(".tag-cat h2 small")).to_have_text(["每篇至少選一個"])
     expect(page.locator(".head-count")).to_have_text("共 6 個分類、44 個標籤・0 篇的標籤以淡色顯示")
     assert headings == [
         "程式語言 & 框架",
@@ -239,8 +239,8 @@ def test_tags_overview(page: Page, base_url: str) -> None:
 def test_article_page_basics(page: Page, base_url: str) -> None:
     goto(page, base_url)
     card(page, "NGINX").locator(".name a").click()
-    expect(page.locator(".a-head h2")).to_be_focused()
-    expect(page).to_have_title("NGINX・starcore")
+    expect(page.locator(".a-head h1")).to_be_focused()
+    expect(page).to_have_title("NGINX · starcore")
     loaded(page)
     info = page.locator(".info")
     expect(info.locator('a[href="https://nginx.org"]')).to_have_attribute("target", "_blank")
@@ -321,10 +321,10 @@ def test_archived_and_trending_flags(page: Page, base_url: str) -> None:
 def test_not_found_page_takes_focus(page: Page, base_url: str) -> None:
     goto(page, base_url)
     page.evaluate("location.hash = '#/a/no/such'")
-    heading = page.locator("#view h2")
+    heading = page.locator("#view h1")
     expect(heading).to_have_text("找不到這篇文章")
     expect(heading).to_be_focused()
-    expect(page).to_have_title("no/such・starcore")
+    expect(page).to_have_title("no/such · starcore")
 
 
 def test_article_load_error_takes_focus_and_has_back_button(
@@ -333,7 +333,7 @@ def test_article_load_error_takes_focus_and_has_back_button(
     goto(page, base_url + "#/?rating=must")
     page.route("**/data/articles/**", lambda route: route.abort())
     card(page, "NGINX").locator(".name a").click()
-    heading = page.locator("#view h2")
+    heading = page.locator("#view h1")
     expect(heading).to_have_text("資料讀取失敗")
     expect(heading).to_be_focused()
     expect(page.locator(".back")).to_have_text("返回收藏文章（必備）")
@@ -359,17 +359,17 @@ def test_in_article_anchor_jumps_without_routing(page: Page, base_url: str) -> N
     page.wait_for_function(f"document.activeElement.id === {target['id']!r}")
     assert page.url.endswith("#/a/nginx/nginx")
     assert page.evaluate("history.length") == entries
-    expect(page.locator(".a-head h2")).to_have_text("NGINX")
+    expect(page.locator(".a-head h1")).to_have_text("NGINX")
 
 
 @pytest.mark.parametrize(
     ("route", "url", "title"),
     [
-        ("#/tags/", "#/tags/", "標籤・starcore"),
-        ("#/a/nginx/nginx/", "#/a/nginx/nginx/", "NGINX・starcore"),
-        ("#/a/", "#/", "收藏文章・starcore"),
-        ("#/nope", "#/", "收藏文章・starcore"),
-        ("#/nope?tags=ai", "#/", "收藏文章・starcore"),
+        ("#/tags/", "#/tags/", "標籤 · starcore"),
+        ("#/a/nginx/nginx/", "#/a/nginx/nginx/", "NGINX · starcore"),
+        ("#/a/", "#/", "收藏文章 · starcore"),
+        ("#/nope", "#/", "收藏文章 · starcore"),
+        ("#/nope?tags=ai", "#/", "收藏文章 · starcore"),
     ],
 )
 def test_route_trailing_slash_and_unknown_paths(
@@ -385,7 +385,7 @@ def test_route_trailing_slash_and_unknown_paths(
 def test_skip_link_moves_focus_without_routing(page: Page, base_url: str) -> None:
     goto(page, base_url + "#/?tags=ai")
     card(page, "Firecrawl").locator(".name a").click()
-    expect(page.locator(".a-head h2")).to_be_focused()
+    expect(page.locator(".a-head h1")).to_be_focused()
     loaded(page)
     entries = page.evaluate("history.length")
     page.focus(".skip")
@@ -393,7 +393,7 @@ def test_skip_link_moves_focus_without_routing(page: Page, base_url: str) -> Non
     expect(page.locator("#main")).to_be_focused()
     assert page.url.endswith("#/a/firecrawl/firecrawl")
     assert page.evaluate("history.length") == entries
-    expect(page.locator(".a-head h2")).to_have_text("Firecrawl")
+    expect(page.locator(".a-head h1")).to_have_text("Firecrawl")
     page.go_back()
     expect(page).to_have_url(re.compile(r"#/\?tags=ai$"))
 
@@ -407,7 +407,7 @@ def test_back_restores_tag_panel_and_reload_restores_list(page: Page, base_url: 
     page.click('#tagPanel [data-tag="ai"]')
     expect_cards(page, 7)
     card(page, "Firecrawl").locator(".name a").click()
-    expect(page.locator(".a-head h2")).to_be_visible()
+    expect(page.locator(".a-head h1")).to_be_visible()
     page.go_back()
     expect(page).to_have_url(re.compile(r"#/\?tags=ai$"))
     expect(page.locator("#tagPanel")).to_be_visible()
@@ -447,30 +447,30 @@ def test_filters_do_not_add_history_entries(page: Page, base_url: str) -> None:
 def test_new_page_scrolls_to_top_and_sets_title(open_page: OpenPage, base_url: str) -> None:
     page = open_page(1440, 700)
     goto(page, base_url)
-    expect(page).to_have_title("收藏文章・starcore")
+    expect(page).to_have_title("收藏文章 · starcore")
     page.evaluate("window.scrollTo(0, 600)")
     page.wait_for_function("scrollY > 0")
     card(page, "OpenSRE").locator(".name a").click()
-    expect(page.locator(".a-head h2")).to_be_focused()
+    expect(page.locator(".a-head h1")).to_be_focused()
     assert page.evaluate("scrollY") == 0
     page.click('.tab[href="#/tags"]')
-    expect(page.locator("#view h2")).to_have_text("標籤")
-    expect(page.locator("#view h2")).to_be_focused()
-    expect(page).to_have_title("標籤・starcore")
+    expect(page.locator("#view h1")).to_have_text("標籤")
+    expect(page.locator("#view h1")).to_be_focused()
+    expect(page).to_have_title("標籤 · starcore")
 
 
 def test_tag_on_related_card_opens_new_list_page(page: Page, base_url: str) -> None:
     goto(page, base_url)
     card(page, "OpenSRE").locator(".name a").click()
-    expect(page.locator(".a-head h2")).to_have_text("OpenSRE")
+    expect(page.locator(".a-head h1")).to_have_text("OpenSRE")
     loaded(page)
     page.locator('.related .card [data-tag="python"]').first.click()
     expect(page).to_have_url(re.compile(r"#/\?tags=python$"))
     expect_cards(page, 4)
-    expect(page.locator("#view h2")).to_be_focused()
+    expect(page.locator("#view h1")).to_be_focused()
     page.go_back()
     expect(page).to_have_url(re.compile(r"#/a/Tracer-Cloud/opensre$"))
-    expect(page.locator(".a-head h2")).to_have_text("OpenSRE")
+    expect(page.locator(".a-head h1")).to_have_text("OpenSRE")
 
 
 def test_back_label_spacing(page: Page, base_url: str, base_url_en: str) -> None:
@@ -479,7 +479,7 @@ def test_back_label_spacing(page: Page, base_url: str, base_url_en: str) -> None
     expect(page.locator(".back")).to_have_text("Back to Articles")
     goto(page, base_url + "#/a/obra/superpowers")
     page.locator(".related .card .name a").first.click()
-    expect(page.locator(".a-head h2")).to_have_text("diagram-design")
+    expect(page.locator(".a-head h1")).to_have_text("diagram-design")
     expect(page.locator(".back")).to_have_text("返回 superpowers")
 
 
