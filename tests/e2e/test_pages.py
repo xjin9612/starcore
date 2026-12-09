@@ -890,6 +890,24 @@ def test_content_width_is_capped_and_centered(
         assert abs(box["x"] - (view - box["x"] - box["width"])) <= 1, f"{sel} 置中"
 
 
+HEAD_SIDE_PADDING_JS = """() => ['.head', '#filters', '.head-tail'].map(s => {
+  const c = getComputedStyle(document.querySelector(s));
+  return [c.paddingLeft, c.paddingRight];
+})"""
+
+
+@pytest.mark.parametrize(
+    ("width", "side", "head_bottom"), [(390, "16px", "4px"), (1440, "24px", "8px")]
+)
+def test_head_card_sections_share_side_padding(
+    open_page: OpenPage, base_url: str, width: int, side: str, head_bottom: str
+) -> None:
+    page = open_page(width, 800)
+    goto(page, base_url)
+    assert page.evaluate(HEAD_SIDE_PADDING_JS) == [[side, side]] * 3
+    expect(page.locator(".head")).to_have_css("padding-bottom", head_bottom)
+
+
 @pytest.mark.parametrize("width", [360, 390])
 @pytest.mark.parametrize("site", ["zh", "en"])
 def test_segmented_buttons_are_fully_visible_on_phones(

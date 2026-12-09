@@ -241,7 +241,8 @@ a.tag { display: inline-block; text-decoration: none; }
 @media (max-width: 720px) {
   .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tab { justify-content: center; padding: 0 6px; }
-  .head-tail { padding: 0 16px; }
+  .head.has-foot { padding-bottom: 4px; }
+  .head-foot, .head-tail { padding-inline: 16px; }
   .tag-panel { padding: 12px; }
   .block-head { padding: 12px 16px; }
   .tag-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
