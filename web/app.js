@@ -557,18 +557,24 @@ function afterPaint(mode, route, isSkeleton) {
   }
 }
 
+let tabsH = 0;
 function measureSticky() {
   const subnav = $('#subnav');
-  const subH = getComputedStyle(subnav).position === 'sticky' ? subnav.offsetHeight : 0;
+  tabsH = getComputedStyle(subnav).position === 'sticky' ? subnav.offsetHeight : 0;
+  document.documentElement.style.setProperty('--tabs-h', tabsH + 'px');
+  updateStuck();
+  setStickyH();
+}
+// 展開的標籤面板只在篩選列吸頂時蓋住清單，要算進 scroll-padding；沒吸頂時面板在文件流裡，不算
+function setStickyH() {
   const filters = $('#filters');
   const desktop = matchMedia('(min-width: 721px)').matches;
   const root = document.documentElement;
   const miniH = $('.a-mini') && desktop ? parseFloat(getComputedStyle(root).getPropertyValue('--mini-h')) : 0;
   const tp = filters?.querySelector('#tagPanel');
-  const filterH = filters && desktop ? filters.offsetHeight - (tp && !tp.hidden ? tp.offsetHeight : 0) : 0;
-  root.style.setProperty('--tabs-h', subH + 'px');
-  root.style.setProperty('--sticky-h', (subH + filterH + miniH + 8) + 'px');
-  updateStuck();
+  const flowPanelH = tp && !tp.hidden && !filters.classList.contains('is-stuck') ? tp.offsetHeight : 0;
+  const filterH = filters && desktop ? filters.offsetHeight - flowPanelH : 0;
+  root.style.setProperty('--sticky-h', (tabsH + filterH + miniH + 8) + 'px');
 }
 function updateStuck() {
   const mini = $('.a-mini');
@@ -577,7 +583,9 @@ function updateStuck() {
   const f = $('#filters');
   if (!f) return;
   const top = parseFloat(getComputedStyle(f).top) || 0;
+  const was = f.classList.contains('is-stuck');
   f.classList.toggle('is-stuck', getComputedStyle(f).position === 'sticky' && f.getBoundingClientRect().top <= top + 0.5 && window.scrollY > 0);
+  if (f.classList.contains('is-stuck') !== was) setStickyH();
 }
 window.addEventListener('resize', () => { measureSticky(); watchToc(); });
 

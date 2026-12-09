@@ -204,6 +204,33 @@ def test_tag_panel_opens_in_place_while_scrolled(open_page: OpenPage, base_url: 
     assert abs(page.evaluate("window.scrollY") - before_scroll) < 5
 
 
+# 焦點元素的上緣與吸頂區（分頁列與篩選列，含展開的標籤面板）下緣的距離
+FOCUS_BELOW_STICKY_JS = """() => document.activeElement.getBoundingClientRect().top
+  - document.querySelector('#filters').getBoundingClientRect().bottom"""
+
+
+def test_keyboard_focus_is_not_hidden_under_the_stuck_tag_panel(
+    open_page: OpenPage, base_url: str
+) -> None:
+    page = open_page(1440, 900)
+    open_many(page, base_url)
+    page.evaluate("window.scrollTo(0, 1200)")
+    page.wait_for_function("document.querySelector('#filters').classList.contains('is-stuck')")
+    page.click('[data-tagpanel="toggle"]')
+    expect(page.locator("#tagPanel")).to_be_visible()
+    start = page.evaluate("""() => {
+      const bottom = document.querySelector('#filters').getBoundingClientRect().bottom;
+      const links = [...document.querySelectorAll('#listItems .name a')];
+      return links.findIndex(a => a.getBoundingClientRect().top > bottom);
+    }""")
+    assert start > 0
+    page.locator("#listItems .name a").nth(start).focus()
+    for _ in range(12):
+        page.keyboard.press("Shift+Tab")
+        gap = page.evaluate(FOCUS_BELOW_STICKY_JS)
+        assert gap >= 0, page.evaluate("document.activeElement.outerHTML.slice(0, 120)")
+
+
 def test_focusing_more_button_does_not_auto_load(open_page: OpenPage, base_url: str) -> None:
     """聚焦在顯示更多按鈕上時不自動載入，避免焦點掉回 body。"""
     page = open_page(1440, 600)
