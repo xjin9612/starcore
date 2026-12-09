@@ -1562,13 +1562,8 @@ def test_search_clear_and_multiword_match(page: Page, base_url: str) -> None:
     expect(page.locator("#qPanel")).to_be_hidden()
 
 
-def test_article_code_block_has_copy_button(open_page: OpenPage, server_url: str) -> None:
-    """文章內的程式碼區塊提供複製按鈕並回報狀態。"""
-    page = open_page(1440, 900)
-    page.add_init_script(
-        "Object.defineProperty(navigator, 'clipboard', "
-        "{ value: { writeText: t => { window.__copied = t; return Promise.resolve(); } } });"
-    )
+def open_article_with_code(page: Page, server_url: str) -> None:
+    """開啟 nginx 文章，內文沒有程式碼區塊時補上一段。"""
 
     def inject_code(route: Route) -> None:
         resp = route.fetch()
@@ -1579,11 +1574,35 @@ def test_article_code_block_has_copy_button(open_page: OpenPage, server_url: str
 
     page.route("**/data/articles/nginx/nginx.json", inject_code)
     goto(page, f"{server_url}zh/#/a/nginx/nginx")
+
+
+def test_article_code_block_has_copy_button(open_page: OpenPage, server_url: str) -> None:
+    """文章內的程式碼區塊提供複製按鈕並回報狀態。"""
+    page = open_page(1440, 900)
+    page.add_init_script(
+        "Object.defineProperty(navigator, 'clipboard', "
+        "{ value: { writeText: t => { window.__copied = t; return Promise.resolve(); } } });"
+    )
+    open_article_with_code(page, server_url)
     btn = page.locator(".md .code-copy").first
     expect(btn).to_be_visible()
     btn.click()
     expect(btn).to_contain_text("已複製")
     assert page.evaluate("window.__copied")
+
+
+def test_code_copy_failure_is_reported(open_page: OpenPage, server_url: str) -> None:
+    page = open_page(1440, 900)
+    page.add_init_script(
+        "Object.defineProperty(navigator, 'clipboard', "
+        "{ value: { writeText: () => Promise.reject(new Error('denied')) } });"
+        " document.execCommand = () => false;"
+    )
+    open_article_with_code(page, server_url)
+    btn = page.locator(".md .code-copy").first
+    btn.click()
+    expect(btn).to_contain_text("複製失敗")
+    expect(page.locator("#live")).to_have_text("複製失敗")
 
 
 @pytest.mark.parametrize("route", ["#/", "#/tags", "#/a/nginx/nginx"])

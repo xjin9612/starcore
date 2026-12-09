@@ -686,10 +686,10 @@ document.addEventListener('click', e => {
   if (b.classList.contains('code-copy')) {
     const code = b.closest('.code-wrap')?.querySelector('pre')?.textContent || '';
     UI.copyText(code).then(ok => {
-      if (!ok) return;
+      const msg = t(ok ? 'code.copied' : 'code.copyFailed');
       clearTimeout(b._copyTimer);
-      b.innerHTML = `${UI.ICON.check}<span>${esc(t('code.copied'))}</span>`;
-      $('#live').textContent = t('code.copied');
+      b.innerHTML = `${ok ? UI.ICON.check : UI.ICON.x}<span>${esc(msg)}</span>`;
+      $('#live').textContent = msg;
       b._copyTimer = setTimeout(() => {
         b.innerHTML = `${UI.ICON.copy}<span>${esc(t('code.copy'))}</span>`;
       }, 1800);
