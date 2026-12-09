@@ -1473,3 +1473,47 @@ def test_every_route_has_single_h1_and_unbroken_headings(
     assert levels[0] == 1
     for i in range(len(levels) - 1):
         assert levels[i + 1] <= levels[i] + 1, f"{route} skipped heading level: {levels}"
+
+
+# ---------------------------------------------------------------- 共用層
+
+
+def test_keyboard_focus_moved_by_script_is_outlined_except_page_titles(
+    page: Page, base_url: str
+) -> None:
+    """鍵盤操作後程式移入焦點的段落標題有外框；換頁時移入焦點的頁面標題沒有。"""
+    goto(page, base_url + "#/a/nginx/nginx")
+    link = page.locator(".toc a").nth(5)
+    toc_id = link.get_attribute("data-toc")
+    link.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function(f"document.activeElement.id === {toc_id!r}")
+    focused_outline = "getComputedStyle(document.activeElement).outlineStyle"
+    assert page.evaluate(focused_outline) == "solid"
+    page.locator("a.back").focus()
+    page.keyboard.press("Enter")
+    heading = page.locator("#view h1")
+    expect(heading).to_have_text("收藏文章")
+    expect(heading).to_be_focused()
+    assert page.evaluate(focused_outline) == "none"
+
+
+def test_empty_state_page_title_uses_the_empty_title_size(page: Page, base_url: str) -> None:
+    goto(page, base_url + "#/a/no/such")
+    expect(page.locator(".empty h1")).to_have_css("font-size", "20px")
+
+
+def test_data_requests_revalidate_with_the_server(page: Page, base_url: str) -> None:
+    """data/*.json 的網址沒有版本參數，每次讀取都要向伺服器確認。"""
+    page.add_init_script("""
+      window.__fetches = [];
+      const orig = window.fetch;
+      window.fetch = (url, opts) => {
+        window.__fetches.push([String(url), opts?.cache ?? null]);
+        return orig.call(window, url, opts);
+      };
+    """)
+    goto(page, base_url + "#/a/nginx/nginx")
+    fetches: list[list[str | None]] = page.evaluate("window.__fetches")
+    assert [u for u, _ in fetches if "data/articles/nginx" in str(u)], fetches
+    assert all(cache == "no-cache" for _, cache in fetches), fetches
