@@ -132,6 +132,7 @@ config.toml                        網站設定
 repo_meta.json                     每日抓取的 repo 資訊
 src/starcore/                      建置程式
 web/                               前端
+web/shared/                        共用外殼（base.css、shell.js），三站相同，不在本站修改
 assets/                            icon.svg、icon.png、social-preview.svg、social-preview.png
 tests/                             pytest；tests/e2e/ 是瀏覽器測試
 ```
@@ -173,7 +174,8 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 - 檔案用 UTF-8；開頭的 BOM 會被略過。
 - 不認得的欄位、缺欄位、值不合規則：建置失敗（結束碼 2），列出每篇的每個錯誤。同一個 repo（不分大小寫）有兩篇也失敗。
 - 標籤不在清單裡時，訊息寫明「先加進 tags.toml」。不做「只警告」的模式，避免篩選出現沒有分類的標籤。
-- 內文第一個 `#` 標題不輸出（頁面另外顯示），其他標題各下移一級（`##` → `h3`），讓頁面的 `h2` 是文章標題。
+- 內文第一個 `#` 標題不輸出，文章標題由頁面的 `h1` 顯示。
+- 其他標題維持自身層級（`##` 輸出 `h2`）；之後再出現的 `#` 輸出 `h2`。
 - 內文不支援圖片，有圖片時建置失敗：圖片會讓讀者的瀏覽器連到第三方主機。
 
 ## 內文轉 HTML
@@ -238,7 +240,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - `<!-- site:meta -->`：依 `site.locale` 的說明、Open Graph 與 Twitter card 標籤。`og:url`、`og:image` 用 `site.url` 組成絕對網址；`site.url` 是空字串時不輸出這兩個。
 - `<!-- site:repo-link -->` 到 `<!-- /site:repo-link -->`：頁尾的 GitHub 連結，`__REPO_URL__`、`__REPO_NAME__` 換成實際值。repo 依序取 `GITHUB_REPOSITORY` 環境變數與 git 的 `origin` remote（主機必須是 github.com）；都取不到時移除整段。
 - `<!-- site:starstrata-link -->` 到 `<!-- /site:starstrata-link -->`、`<!-- site:starfault-link -->` 到 `<!-- /site:starfault-link -->`：頁尾家族導覽裡的 starstrata、starfault 連結，`__STARSTRATA_URL__`、`__STARFAULT_URL__` 換成 `starstrata.url`、`starfault.url`；空字串時移除整段。
-- 同目錄的 `.css`、`.js` 網址加上 `?v=` 與檔案內容 SHA-256 的前 10 碼。檔案一改網址就變，瀏覽器不會沿用 GitHub Pages 快取的舊檔。
+- `index.html` 引用的本地 `.css`、`.js`（含 `shared/` 等子目錄，不含 `..`）網址加上 `?v=` 與檔案內容 SHA-256 的前 10 碼。檔案一改網址就變，瀏覽器不會沿用 GitHub Pages 快取的舊檔。
 - 頁尾依 starbedrock README 的共通原則：左邊是「地層觀測站」與三站的按鈕，右邊是 GitHub 原始碼按鈕。按鈕有外框並附各站 icon；starcore 是目前這站，用主色框標出，不做連結。
 - `web/family/` 的 icon 複製自其他 repo，對方換 icon 時要重新複製：`starstrata.svg`、`starfault.svg` 來自各 repo 的 `assets/icon.svg`，`observatory.svg` 來自 starbedrock 的 `telegram/group-photo.svg`。
 
@@ -309,7 +311,8 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - 網址裡不存在的標籤、推薦程度，以及 `recent`、`archived` 的其他值直接忽略，並把網址改回乾淨的寫法。
 - 長清單依 starbedrock README 的共通原則分批顯示：每批卡片檢視 24 篇、列表檢視 48 篇；清單下方有「顯示更多（還有 N 篇）」按鈕，捲到接近按鈕時自動再接一批，自動載入到 4 批為止，之後只用按鈕，頁尾才捲得到。只附加新項目、不重繪已顯示的項目；載入後由 `aria-live` 念出已顯示篇數，按按鈕時焦點移到第一個新項目。超過一批才有這一區。改篩選、排序或檢視時從第一批重新開始，返回時還原已載入的篇數；自動載入的上限依目前的檢視計算；沒有 `IntersectionObserver` 時只用按鈕。
 - 數字列的數字是連結：收藏文章 → `#/`、必備 → `?rating=must`、近 30 天新增 → `?recent=30`、已封存 → `?archived=1`；0 篇時不是連結。
-- 搜尋排序：標題或 repo 開頭 > 標題或 repo 包含 > 標籤完全相同（可加 `#`）> 摘要包含 > 內文包含（2 個字以上）；同級依推薦程度，再依發現日期。
+- 搜尋以空白分詞，每個詞都要符合；一篇的名次取各詞中最低的一級。
+- 搜尋排序：標題或 repo 開頭 > 標題或 repo 包含 > 標籤完全相同（可加 `#`）> 摘要包含 > 內文包含（2 個字以上，或單一中文字）；同級依推薦程度，再依發現日期。
 - 相關文章：與目前文章共用 2 個以上標籤（不計狀態標籤 `beta`、`experimental`），最多 3 篇。
 - 「近 30 天新增」是瀏覽器本地日期的今天與前 29 天，不含未來日期。
 - 「跳到主要內容」、文章頁的目錄與內文的 `#段落` 連結只捲動、移動焦點，不改變網址。
