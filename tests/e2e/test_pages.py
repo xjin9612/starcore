@@ -231,6 +231,45 @@ def test_keyboard_focus_is_not_hidden_under_the_stuck_tag_panel(
         assert gap >= 0, page.evaluate("document.activeElement.outerHTML.slice(0, 120)")
 
 
+# 標籤面板可視範圍內（不含吸底的完成列）最後一個可選的標籤
+LAST_VISIBLE_CHIP_JS = """() => {
+  const tp = document.querySelector('#tagPanel').getBoundingClientRect();
+  const foot = document.querySelector('#tagPanel .tp-foot').getBoundingClientRect();
+  return [...document.querySelectorAll('#tagPanel .tchip:not(:disabled)')].filter(c => {
+    const r = c.getBoundingClientRect();
+    return r.top >= tp.top && r.bottom <= Math.min(tp.bottom, foot.top);
+  }).at(-1)?.dataset.tag;
+}"""
+
+CHIP_IN_PANEL_JS = """tag => {
+  const tp = document.querySelector('#tagPanel').getBoundingClientRect();
+  const foot = document.querySelector('#tagPanel .tp-foot').getBoundingClientRect();
+  const r = document.querySelector(`#tagPanel [data-tag="${tag}"]`).getBoundingClientRect();
+  return r.top >= tp.top && r.bottom <= Math.min(tp.bottom, foot.top);
+}"""
+
+
+def test_choosing_a_tag_keeps_the_stuck_panel_scroll_position(
+    open_page: OpenPage, base_url: str
+) -> None:
+    page = open_page(1440, 600)
+    open_many(page, base_url)
+    page.evaluate("window.scrollTo(0, 600)")
+    page.wait_for_function("document.querySelector('#filters').classList.contains('is-stuck')")
+    page.click('[data-tagpanel="toggle"]')
+    panel = page.locator("#tagPanel")
+    expect(panel).to_be_visible()
+    panel.evaluate("p => { p.scrollTop = p.scrollHeight; }")
+    tag = page.evaluate(LAST_VISIBLE_CHIP_JS)
+    assert tag
+    chip = page.locator(f'#tagPanel [data-tag="{tag}"]')
+    chip.focus()
+    page.keyboard.press("Enter")
+    expect(chip).to_have_attribute("aria-pressed", "true")
+    expect(chip).to_be_focused()
+    assert page.evaluate(CHIP_IN_PANEL_JS, tag)
+
+
 def test_focusing_more_button_does_not_auto_load(open_page: OpenPage, base_url: str) -> None:
     """聚焦在顯示更多按鈕上時不自動載入，避免焦點掉回 body。"""
     page = open_page(1440, 600)
