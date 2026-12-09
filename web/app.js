@@ -553,7 +553,7 @@ function afterPaint(mode, route, isSkeleton) {
     requestAnimationFrame(() => window.scrollTo(0, st.scrollY || 0));
   } else if (mode === 'new') {
     window.scrollTo(0, 0);
-    if (!isSkeleton) view.querySelector('h1, h2')?.focus({ preventScroll: true });
+    if (!isSkeleton) view.querySelector('h1')?.focus({ preventScroll: true });
   } else if (mode === 'init' && !isSkeleton && entry().scrollY) {
     window.scrollTo(0, entry().scrollY);
   }
@@ -580,7 +580,7 @@ function setStickyH() {
 }
 function updateStuck() {
   const mini = $('.a-mini');
-  const head = $('.a-head h1, .a-head h2');
+  const head = $('.a-head h1');
   if (mini && head) mini.hidden = !(matchMedia('(min-width: 721px)').matches && head.getBoundingClientRect().bottom <= 0);
   const f = $('#filters');
   if (!f) return;
@@ -725,7 +725,7 @@ document.addEventListener('click', e => {
     history.back();
   } else if (b.hasAttribute('data-retry')) {
     announceLoading();
-    render('update').then(() => $('#view h1, #view h2')?.focus({ preventScroll: true }));
+    render('update').then(() => $('#view h1')?.focus({ preventScroll: true }));
   }
 });
 
