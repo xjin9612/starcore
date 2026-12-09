@@ -24,7 +24,7 @@ document.documentElement.lang = t('html.lang');
 
 const dataCache = UI.createDataCache({
   base: DATA_BASE,
-  onInvalidate: () => { META = null; VOCAB = null; },
+  onInvalidate: () => { META = null; resetIndex(); },
 });
 function getData(path) {
   return dataCache.get(path.split('/').map(encodeURIComponent).join('/'));
@@ -66,15 +66,17 @@ const ICON = {
   dark: '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>'
 };
 
+/* 資料跨日失效時不清空：已畫出的清單載入更多、搜尋仍要用它；讀到新的 tags.json 才重建 */
 let VOCAB = null;
 function setVocab(tags) {
-  if (VOCAB) return;
+  if (VOCAB?.src === tags) return;
   const en = LOCALE === 'en';
   VOCAB = {
     ratings: tags.ratings.map((r, i) => ({ ...r, rank: i, name: en ? r.label_en : r.label, desc: en ? r.desc_en : r.desc })),
     sources: Object.fromEntries(tags.sources.map(s => [s.key, en ? s.label_en : s.label])),
     tagInfo: Object.fromEntries(tags.categories.flatMap(c => c.tags.map(x => [x.tag, { cat: c.key, desc: en ? x.desc_en : x.desc }]))),
-    categories: tags.categories
+    categories: tags.categories,
+    src: tags
   };
   VOCAB.rating = Object.fromEntries(VOCAB.ratings.map(r => [r.key, r]));
 }
@@ -709,14 +711,21 @@ document.addEventListener('click', e => {
 });
 
 /* ===== 搜尋 ===== */
-let idxState = 'idle', idxRows = null, bodyFailed = false;
+let idxState = 'idle', idxRows = null, bodyFailed = false, idxGen = 0;
 let searchCtrl = null;
+function resetIndex() {
+  idxState = 'idle';
+  idxRows = null;
+  idxGen++;
+}
 function loadIndex() {
   if (idxState === 'loading' || idxState === 'ready') return;
   idxState = 'loading';
+  const gen = idxGen;
   const body = getData('search').then(s => new Map(s.items.map(x => [x.repo, String(x.text)])))
     .catch(() => { dataCache.delete('search'); return null; });
   Promise.all([getData('articles'), getData('tags'), body]).then(([d, tags, texts]) => {
+    if (gen !== idxGen) return;
     setVocab(tags);
     idxRows = d.items.map(a => {
       const raw = texts?.get(a.repo) || '';
@@ -724,7 +733,7 @@ function loadIndex() {
     });
     bodyFailed = !texts;
     idxState = 'ready';
-  }).catch(() => { idxState = 'error'; }).then(() => searchCtrl?.notifyLoaded());
+  }).catch(() => { if (gen === idxGen) idxState = 'error'; }).then(() => searchCtrl?.notifyLoaded());
 }
 
 searchCtrl = UI.createSearch({
@@ -737,7 +746,7 @@ searchCtrl = UI.createSearch({
   kbdEl: $('.search .kbd'),
   loadIndex,
   getState: () => idxState,
-  resetIndex: () => { idxState = 'idle'; },
+  resetIndex,
   maxResults: MAX_RESULTS,
   openHref: href => { location.hash = href; },
   t,

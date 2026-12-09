@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -14,6 +15,7 @@ from playwright.sync_api import Page, Route, expect
 
 from tests.e2e.conftest import (
     LIST_VIEW,
+    NOW,
     OpenPage,
     Tracker,
     cards,
@@ -545,6 +547,35 @@ def test_search_closes_when_focus_leaves(page: Page, base_url: str) -> None:
     expect(page.locator("#themeBtn")).to_be_focused()
     expect(page.locator("#qPanel")).to_be_hidden()
     expect(page.locator("#q")).to_have_attribute("aria-expanded", "false")
+
+
+def next_day(page: Page) -> None:
+    """瀏覽器時鐘跨過 UTC 日期後，分頁回到前景。"""
+    page.clock.set_fixed_time(NOW + timedelta(days=1))
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+
+
+def test_search_reloads_data_after_the_day_changes(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    q = page.locator("#q")
+    first = page.locator(".dd-item a.dd-link").first
+    q.fill("nginx")
+    expect(first).to_have_attribute("href", "#/a/nginx/nginx")
+    requests: list[str] = []
+    page.on("request", lambda r: requests.append(r.url))
+    next_day(page)
+    q.fill("ngin")
+    expect(first).to_have_attribute("href", "#/a/nginx/nginx")
+    assert any(u.endswith("/data/articles.json") for u in requests), requests
+    assert any(u.endswith("/data/search.json") for u in requests), requests
+
+
+def test_loading_more_works_after_the_day_changes(page: Page, base_url: str) -> None:
+    open_many(page, base_url)
+    expect_cards(page, 24)
+    next_day(page)
+    scroll_to_more(page)
+    expect_cards(page, 48)
 
 
 def test_theme_cycle(page: Page, base_url: str) -> None:
