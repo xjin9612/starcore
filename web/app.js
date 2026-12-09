@@ -651,6 +651,7 @@ function setTagPanel(open) {
 document.addEventListener('input', e => {
   if (e.target.id === 'tagFind') filterTagPanel(e.target.value);
 });
+// 焦點在篩選列（含標籤面板）時，Esc 才關閉面板；搜尋框的 Esc 只關搜尋下拉
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (e.target.id === 'tagFind' && e.target.value) {
@@ -660,7 +661,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   const tp = $('#tagPanel');
-  if (tp && !tp.hidden) setTagPanel(false);
+  if (tp && !tp.hidden && $('#filters').contains(document.activeElement)) setTagPanel(false);
 });
 
 document.addEventListener('click', e => {

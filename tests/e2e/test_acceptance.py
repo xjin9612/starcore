@@ -138,6 +138,25 @@ def test_tag_panel_counts_follow_conditions_and_esc_restores_focus(
     expect(toggle).to_have_attribute("aria-expanded", "false")
 
 
+def test_esc_outside_the_filters_leaves_the_tag_panel_open(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    page.click('[data-tagpanel="toggle"]')
+    panel = page.locator("#tagPanel")
+    expect(panel).to_be_visible()
+    q = page.locator("#q")
+    q.fill("nginx")
+    expect(page.locator("#qPanel")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#qPanel")).to_be_hidden()
+    expect(q).to_be_focused()
+    expect(panel).to_be_visible()
+    link = page.locator("#listItems .name a").first
+    link.focus()
+    page.keyboard.press("Escape")
+    expect(link).to_be_focused()
+    expect(panel).to_be_visible()
+
+
 # ---------------------------------------------------------------- 3. 空狀態
 
 
