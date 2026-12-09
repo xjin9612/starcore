@@ -162,6 +162,9 @@ function renderTabs(route, meta) {
   }).join('');
 }
 
+const starsHtml = m => m.stars == null ? ''
+  : `<span class="stars">${ICON.star}<span aria-hidden="true">${fmt(m.stars)}</span><span class="sr">${esc(t(m.stars === 1 ? 'stars.srOne' : 'stars.sr', { n: fmt(m.stars) }))}</span></span>`;
+
 function cardHtml(a, route, heading = 'h2') {
   const sel = new Set(route?.tags || []);
   const m = a.repo_meta || {};
@@ -170,7 +173,7 @@ function cardHtml(a, route, heading = 'h2') {
     a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
   ].join('');
   return `<li><article class="card" data-repo="${esc(a.repo)}">
-    <div class="c-top">${ratingHtml(a.rating)}${m.missing ? '' : langHtml(m.language)}${m.stars != null ? `<span class="stars">${ICON.star}<span aria-hidden="true">${fmt(m.stars)}</span><span class="sr">${esc(t('stars.sr', { n: fmt(m.stars) }))}</span></span>` : ''}${flags ? `<span class="flags">${flags}</span>` : ''}</div>
+    <div class="c-top">${ratingHtml(a.rating)}${m.missing ? '' : langHtml(m.language)}${starsHtml(m)}${flags ? `<span class="flags">${flags}</span>` : ''}</div>
     <${heading} class="name"><a href="${articleHref(a.repo)}">${esc(a.title)}</a></${heading}>
     <div class="repo-name">${esc(a.repo)}</div>
     <p class="sum">${esc(a.summary)}</p>
@@ -187,13 +190,12 @@ function rowHtml(a, route) {
     a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
   ].join('');
   const extraTags = a.tags.length > 2 ? `<li class="tag-more" aria-hidden="true">+${a.tags.length - 2}</li>` : '';
-  const starsHtml = m.stars != null ? `<span class="stars">${ICON.star}<span aria-hidden="true">${fmt(m.stars)}</span><span class="sr">${esc(t('stars.sr', { n: fmt(m.stars) }))}</span></span>` : '';
   return `<li><article class="row" data-repo="${esc(a.repo)}">
     <div class="r-rate">${ratingHtml(a.rating)}</div>
     <div class="r-main"><h2 class="name"><a href="${articleHref(a.repo)}">${esc(a.title)}</a></h2><div class="repo-name">${esc(a.repo)}</div>${flags ? `<span class="flags">${flags}</span>` : ''}</div>
     <p class="sum">${esc(a.summary)}</p>
     <ul class="tags" aria-label="${t('card.tags')}">${a.tags.slice(0, 2).map(tag => `<li><button type="button" class="tag" data-tag="${esc(tag)}" aria-pressed="${sel.has(tag)}" title="${esc(tagTitle(tag))}"><span aria-hidden="true">#</span>${esc(tag)}<span class="sr">${esc(t('card.filterTag', { tag }))}</span></button></li>`).join('')}${extraTags}</ul>
-    <span class="r-stars">${starsHtml}</span>
+    <span class="r-stars">${starsHtml(m)}</span>
     <span class="r-date"><span aria-hidden="true">${esc(a.discovered)}</span><span class="sr">${esc(t('card.discovered', { date: a.discovered }))}</span></span>
     <div class="r-meta">${m.stars != null ? `<span class="stars" aria-hidden="true">${ICON.star}${fmt(m.stars)}</span>` : ''}<span class="mono" aria-hidden="true">${esc(a.discovered)}</span></div>
   </article></li>`;

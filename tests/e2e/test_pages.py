@@ -740,6 +740,23 @@ def test_english_has_no_chinese(
         trackers[page].failed.clear()
 
 
+@pytest.mark.parametrize("view", ["cards", "list"])
+def test_english_star_count_is_singular_for_one(page: Page, base_url_en: str, view: str) -> None:
+    def one_star(data: Any) -> Any:
+        data["items"][0]["repo_meta"]["stars"] = 1
+        return data
+
+    patch_json(page, "articles", one_star)
+    if view == "list":
+        page.add_init_script(LIST_VIEW)
+    goto(page, base_url_en)
+    first = page.locator("#listItems > li").first
+    expect(first.locator(".stars .sr")).to_have_text("1 star")
+    expect(page.locator("#listItems > li").nth(1).locator(".stars .sr")).to_have_text(
+        re.compile(r"^[\d,]+ stars$")
+    )
+
+
 # ---------------------------------------------------------------- 寬度
 
 
