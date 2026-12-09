@@ -637,9 +637,12 @@ function updateList(change, focusSel) {
   if (currentRoute.name !== 'list') { location.hash = listHash(r); return; }
   entry().listShown = 0;
   const panelTop = $('#tagPanel')?.scrollTop || 0;
+  const findTerm = $('#tagFind')?.value || '';
   UI.scrollToListTop();
   history.replaceState(history.state, '', listHash(r));
   render('update').then(() => {
+    const find = $('#tagFind');
+    if (find && findTerm) { find.value = findTerm; filterTagPanel(findTerm); }
     const tp = $('#tagPanel');
     if (tp) tp.scrollTop = panelTop;
     ($(focusSel) || $('[data-tagpanel="toggle"]'))?.focus({ preventScroll: true });

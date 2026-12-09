@@ -1505,6 +1505,19 @@ def test_tag_panel_quick_filter_hides_non_matching_tags(page: Page, base_url: st
     expect(page.locator('#tagPanel [data-tag="ai"]')).to_be_visible()
 
 
+def test_tag_panel_quick_filter_survives_choosing_a_tag(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    page.click('[data-tagpanel="toggle"]')
+    find = page.locator("#tagFind")
+    find.fill("dev")
+    page.click('#tagPanel [data-tag="devops"]')
+    expect(page).to_have_url(re.compile(r"#/\?tags=devops$"))
+    expect_cards(page, 2)
+    expect(find).to_have_value("dev")
+    expect(page.locator('#tagPanel [data-tag="devops"]')).to_be_visible()
+    expect(page.locator('#tagPanel [data-tag="ai"]')).to_be_hidden()
+
+
 def test_mobile_list_view_shows_stars_and_date(open_page: OpenPage, base_url: str) -> None:
     """手機列表檢視保留精簡的 star 與日期列。"""
     page = open_page(390, 800)
