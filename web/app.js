@@ -1,22 +1,25 @@
 /* starcore dashboard。純 HTML/CSS/JS，不需要建置。
- * 資料格式見 docs/DEVELOPMENT.md「網站資料」；介面文字在 i18n.js，共用外殼在 shared/shell.js。 */
+ * 資料格式見 docs/DEVELOPMENT.md「網站資料」；介面文字在 i18n.js，推薦程度、來源與標籤的文字來自 data/tags.json；
+ * 共用外殼在 shared/shell.js。 */
 'use strict';
 
 const UI = window.StrataUI;
 const DATA_BASE = 'data/';
-const SKELETON_DELAY = 150;
-const RECENT_DAYS = 30;
-const RELATED_MAX = 3;
-const PAGE_SIZE = 24;
-const AUTO_LOAD_BATCHES = 4;
-const MAX_RESULTS = 8;
-const STATUS_TAGS = new Set(['beta', 'experimental']);
+const SKELETON_DELAY = 150;    // 載入超過這個毫秒數才顯示骨架，避免閃爍
+const RECENT_DAYS = 30;        // 「近 30 天新增」：本地日期的今天與前 29 天
+const RELATED_MAX = 3;         // 相關文章最多幾篇
+const PAGE_SIZE = 24;          // 卡片檢視一開始與每次載入更多時多顯示的篇數；列表檢視加倍
+const AUTO_LOAD_BATCHES = 4;   // 捲到底自動載入到這麼多批為止，之後只用按鈕，頁尾才捲得到
+const MAX_RESULTS = 8;         // 搜尋下拉最多幾筆
+const STATUS_TAGS = new Set(['beta', 'experimental']); // 狀態標籤不拿來算「相關」
 const VIEWS = ['cards', 'list'];
+// 檢視方式是個人偏好，存在瀏覽器，不寫進網址
 const VIEW_KEY = 'starcore-view';
 let listView = 'cards';
 try { const v = localStorage.getItem(VIEW_KEY); if (VIEWS.includes(v)) listView = v; } catch (e) {}
 const pageSize = () => listView === 'list' ? PAGE_SIZE * 2 : PAGE_SIZE;
 
+// 語言由產生器依 site.locale 寫入的 <html lang> 決定
 const LOCALE = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'zh-TW';
 const DICT = window.I18N[LOCALE];
 const t = (key, vars = {}) => (DICT[key] ?? key).replace(/\{(\w+)\}/g, (_, n) => (vars[n] ?? ''));
@@ -37,12 +40,14 @@ const fmt = n => Number(n).toLocaleString('en-US');
 const esc = UI.esc;
 const DAY = 86400000;
 const toMs = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+// YYYY-MM-DD 距離瀏覽器本地的今天幾天；未來的日期是負數
 function daysAgo(d) {
   const now = new Date();
   return (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - toMs(d)) / DAY;
 }
 const articleHref = repo => '#/a/' + repo.split('/').map(encodeURIComponent).join('/');
 const ghUrl = repo => 'https://github.com/' + repo.split('/').map(encodeURIComponent).join('/');
+// base 是 meta.starstrata_url，結尾一定是 /；路由與 starstrata 的 repo 詳細頁一致
 const starstrataUrl = (base, repo) => base + '#/repo/' + repo.split('/').map(encodeURIComponent).join('/');
 const sep = () => t('summary.sep');
 function fmtTime(iso, tz) {
@@ -90,6 +95,8 @@ function ratingHtml(key) {
 const tagTitle = tag => VOCAB.tagInfo[tag]?.desc || '';
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+/* history.state 存 { id, from }；捲動位置、點過的連結、標籤面板開合、已顯示篇數存在 entryStore[id]，
+ * 並寫進 sessionStorage，重新整理也能還原。 */
 const STORE_KEY = 'starcore-entries';
 let entryStore = {};
 try { entryStore = JSON.parse(sessionStorage.getItem(STORE_KEY) || '{}'); } catch (e) {}
@@ -100,6 +107,8 @@ let lastScrollY = 0;
 let currentRoute = null;
 let prevEntryId = null;
 
+// 列表的篩選寫在網址：#/?tags=react,ai&rating=must&recent=30&archived=1&sort=stars（預設值不寫）
+// 不認得的路徑（含沒有 repo 的 #/a/）視為沒有條件的列表，viewList 再把網址改成 #/
 function parseRoute(hash = location.hash) {
   const raw = hash.replace(/^#\/?/, '');
   const qi = raw.indexOf('?');
@@ -116,6 +125,7 @@ function parseRoute(hash = location.hash) {
     name: 'list',
     tags: [...new Set(tags)],
     rating: q.get('rating') || 'all',
+    // 只認得這兩個值；其他值視為沒有這個條件，viewList 再把網址改回乾淨的寫法
     recent: q.get('recent') === String(RECENT_DAYS),
     archived: q.get('archived') === '1',
     sort: SORTS.includes(q.get('sort')) ? q.get('sort') : 'new',
@@ -157,6 +167,7 @@ function renderTabs(route, meta) {
   const cur = route.name === 'tags' ? 'tags' : 'list';
   $('#tabs').innerHTML = ['list', 'tags'].map(k => {
     const badge = k === 'list' && meta?.count ? `<span class="badge">${fmt(meta.count)}</span>` : '';
+    // 文章頁屬於收藏文章分頁：標成選中，但不是這一頁本身，不加 aria-current
     const inArticle = k === cur && route.name === 'article';
     return `<a class="tab${inArticle ? ' is-on' : ''}" href="${k === 'list' ? '#/' : '#/tags'}"${k === cur && !inArticle ? ' aria-current="page"' : ''}>${t('route.' + k)}${badge}</a>`;
   }).join('');
@@ -182,6 +193,7 @@ function cardHtml(a, route, heading = 'h2') {
   </article></li>`;
 }
 
+// 列表檢視的一列。標籤只取前 2 個：欄寬放不下更多
 function rowHtml(a, route) {
   const sel = new Set(route?.tags || []);
   const m = a.repo_meta || {};
@@ -202,8 +214,10 @@ function rowHtml(a, route) {
 }
 const itemHtml = (a, route) => listView === 'list' ? rowHtml(a, route) : cardHtml(a, route);
 
+// pageTitle：狀態佔滿整頁時為 true，標題改用可接收焦點的頁面 h1
 function emptyHtml(kind, title, text, action = '', pageTitle = false) {
   const G = ['#fde68a', '#fbbf24', '#f59e0b', '#b45309'];
+  // 插圖：error 是錯開的斷層；filter 只有地層；其他在地層上加一截岩芯
   const art = kind === 'error'
     ? `<path d="M0 50 L58 47 L58 55 L0 58 Z" fill="${G[0]}"/><path d="M0 58 L58 55 L58 63 L0 66 Z" fill="${G[1]}"/><path d="M0 66 L58 63 L58 71 L0 73 Z" fill="${G[2]}"/><path d="M0 73 L58 71 L58 80 L0 80 Z" fill="${G[3]}"/>`
       + `<path d="M62 39 L120 36 L120 44 L62 47 Z" fill="${G[0]}"/><path d="M62 47 L120 44 L120 52 L62 55 Z" fill="${G[1]}"/><path d="M62 55 L120 52 L120 60 L62 63 Z" fill="${G[2]}"/><path d="M62 63 L120 60 L120 80 L62 80 Z" fill="${G[3]}"/>`
@@ -228,6 +242,7 @@ function skeletonHtml(route) {
 
 const hasAll = (a, tags) => tags.every(x => a.tags.includes(x));
 const isRecent = a => { const d = daysAgo(a.discovered); return d >= 0 && d < RECENT_DAYS; };
+// 標籤以外的條件：推薦程度、近 30 天、已封存
 const matchesBase = (a, route) => (route.rating === 'all' || a.rating === route.rating)
   && (!route.recent || isRecent(a)) && (!route.archived || a.repo_meta?.archived === true);
 function filterItems(items, route) {
@@ -259,6 +274,7 @@ function tagPanelHtml(items, route) {
   const cats = VOCAB.categories.map(c => {
     const chips = c.tags.map(x => {
       const on = route.tags.includes(x.tag);
+      // 在目前標籤以外的條件與已選標籤之下，再加上這個標籤會剩幾篇
       const n = base.filter(a => hasAll(a, on ? route.tags : [...route.tags, x.tag])).length;
       return `<button type="button" class="tchip" data-tag="${esc(x.tag)}" aria-pressed="${on}" title="${esc(LOCALE === 'en' ? x.desc_en : x.desc)}"${!on && !n ? ' disabled' : ''}>${esc(x.tag)}<span class="n">${fmt(n)}</span></button>`;
     }).join('');
@@ -310,18 +326,21 @@ function filtersHtml(items, route) {
     </div>`;
 }
 
+// 篩選列在桌面吸頂，不能包在標題的容器裡；三塊由 CSS 畫成同一張卡
 function headHtml({ title, desc = '', filters = '', tail = '' }) {
   const foot = filters || tail;
   return `<div class="head${foot ? ' has-foot' : ''}"><h1 tabindex="-1">${title}</h1>${desc ? `<p class="head-desc">${desc}</p>` : ''}</div>`
     + (foot ? `${filters}<div class="head-tail">${tail}</div>` : '');
 }
 
+// 按鈕給螢幕閱讀器與鍵盤使用：瀏覽模式移動閱讀位置時不一定捲動頁面，自動載入不一定會觸發
 const listMoreHtml = (shown, total) => shown < total
   ? `<p class="list-status">${esc(t('list.progress', { shown: fmt(shown), n: fmt(total) }))}</p><button type="button" class="btn" id="moreBtn">${esc(t('list.more', { n: fmt(total - shown) }))}</button>`
   : `<p class="list-status">${esc(t('list.allShown', { n: fmt(total) }))}</p>`;
 
 let moreIO = null;
 let loadMore = null;
+// 新的項目接在清單後面，不重繪已顯示的項目，鍵盤焦點與捲動位置不受影響
 function watchMore(more) {
   loadMore = null;
   const list = $('#listItems'), box = $('#listMore');
@@ -340,8 +359,10 @@ function watchMore(more) {
   if (!('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver(records => {
     if (!records.some(r => r.isIntersecting) || document.activeElement?.id === 'moreBtn') return;
+    // 上限以目前的檢視計算：返回還原的篇數可能是另一種檢視的批次，最後一批只補到上限
     const room = pageSize() * AUTO_LOAD_BATCHES - list.children.length;
     if (room <= 0 || !loadMore(Math.min(pageSize(), room))) { io.disconnect(); return; }
+    // 接上後按鈕仍在範圍內時不會再觸發，重新觀察以取得新的初始判定
     io.unobserve(box);
     io.observe(box);
   }, { rootMargin: '0px 0px 400px 0px' });
@@ -350,6 +371,7 @@ function watchMore(more) {
 }
 
 async function viewList(route, meta, all) {
+  // 網址裡不存在的標籤或推薦程度直接忽略，並把網址改回乾淨的寫法；讀取資料期間網址已換成別頁時不改
   route.tags = route.tags.filter(x => Object.hasOwn(VOCAB.tagInfo, x));
   if (route.rating !== 'all' && !Object.hasOwn(VOCAB.rating, route.rating)) route.rating = 'all';
   if (location.hash === route.hash && listHash(route) !== route.hash) history.replaceState(history.state, '', listHash(route));
@@ -359,6 +381,7 @@ async function viewList(route, meta, all) {
   const cond = listConditions(route);
   const count = esc(t(list.length === 1 ? 'summaryOne' : 'summary', { cond: cond.length ? cond.join(sep()) + sep() : '', n: '\u0000' }) + t('summary.by.' + route.sort)).replace('\u0000', `<b class="mono">${fmt(list.length)}</b>`);
   const summary = `<p class="head-count summary-line">${count}</p>`;
+  // entry().listShown 是返回時要還原的已顯示篇數；0 或沒有值表示一批
   const shown = list.slice(0, entry().listShown || pageSize());
   route.more = { items: list, route };
   const status = list.length > pageSize() ? `<div class="list-more" id="listMore">${listMoreHtml(shown.length, list.length)}</div>` : '';
@@ -379,6 +402,7 @@ async function viewTags(route, meta, all, tags) {
         <span class="n">${x.count ? esc(t('tags.count', { n: fmt(x.count) })) : t('tags.zero')}</span></div><p>${esc(en ? x.desc_en : x.desc)}</p></li>`).join('')}</ul></section>`).join('');
 }
 
+// cls：頁面上的返回按鈕用 back；文章頁固定列裡的那一份用 a-mini-back，兩者行為相同
 function backHtml(cls = 'back') {
   const from = history.state?.from;
   if (from) {
@@ -461,6 +485,7 @@ function enhanceCodeBlocks(root) {
 
 let tocObserver = null;
 let syncToc = null;
+// 目錄：捲動時標出目前所在的段落
 function watchToc() {
   tocObserver?.disconnect();
   syncToc = null;
@@ -470,7 +495,9 @@ function watchToc() {
   const visible = new Map();
   const mark = cur => { if (cur) links.forEach(l => l.setAttribute('aria-current', String(l.dataset.toc === cur))); };
   const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-h')) || 80;
+  // 判斷範圍是吸頂列下緣，到其下可見高度的前 40%
   const bottom = Math.round((innerHeight - top) * 0.6);
+  // 判斷範圍裡沒有標題時，標已捲過判斷範圍下緣的最後一段；還沒捲到第一段時標第一段
   const passed = () => ids.filter(id => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight - bottom).at(-1) ?? ids[0];
   tocObserver = new IntersectionObserver(es => {
     es.forEach(e => visible.set(e.target.id, e.isIntersecting));
@@ -478,6 +505,7 @@ function watchToc() {
   }, { rootMargin: `-${top}px 0px -${bottom}px 0px` });
   ids.forEach(id => { const h = document.getElementById(id); if (h) tocObserver.observe(h); });
   mark(passed());
+  // 捲到頁底時，最後幾段太短，標題到不了判斷範圍：改標標題已進入畫面的最後一段
   syncToc = () => {
     if (!atPageBottom()) return;
     mark(ids.filter(id => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight).at(-1));
@@ -486,11 +514,14 @@ function watchToc() {
 const atPageBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
 
 let renderToken = 0;
+// #live 念過「載入中」：畫完時要接著念「已載入」
 let loadingAnnounced = false;
 function announceLoading() {
   $('#live').textContent = t('live.loading');
   loadingAnnounced = true;
 }
+/* mode：'new' 新頁面（捲到頂、焦點移到標題）｜'restore' 返回（還原捲動與焦點）｜
+ *       'update' 同一頁更新（保留捲動）｜'init' 第一次載入 */
 async function render(mode = 'update') {
   const token = ++renderToken;
   const route = parseRoute();
@@ -572,6 +603,7 @@ function setStickyH() {
   const filters = $('#filters');
   const desktop = matchMedia('(min-width: 721px)').matches;
   const root = document.documentElement;
+  // 文章頁的固定列是 fixed，不佔版面；捲動定位仍要讓出它的高度
   const miniH = $('.a-mini') && desktop ? parseFloat(getComputedStyle(root).getPropertyValue('--mini-h')) : 0;
   const tp = filters?.querySelector('#tagPanel');
   const flowPanelH = tp && !tp.hidden && !filters.classList.contains('is-stuck') ? tp.offsetHeight : 0;
@@ -596,6 +628,7 @@ document.addEventListener('click', e => {
   if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) entry().focusHref = a.getAttribute('href');
 }, true);
 
+// 頁面內的 #段落 連結（目錄、文章內文）：只捲動到段落，不改變 hash 路由
 document.addEventListener('click', e => {
   const a = e.target.closest('#view a[href^="#"]:not([href^="#/"])');
   if (!a) return;
@@ -608,6 +641,7 @@ document.addEventListener('click', e => {
   const h = document.getElementById(id);
   if (h) { h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
 });
+// 跳到主要內容：#main 不是路由，只移動焦點
 $('.skip').addEventListener('click', e => { e.preventDefault(); $('#main').focus(); });
 
 let scrollTick = false;
@@ -633,6 +667,8 @@ window.addEventListener('hashchange', e => {
 window.addEventListener('pagehide', () => { entry().scrollY = window.scrollY; saveStore(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { entry().scrollY = window.scrollY; saveStore(); } });
 
+// 列表頁：篩選寫進網址，不新增歷史紀錄；其他頁：開一個新的列表頁
+// focusSel 的元素不在畫面上（例如那張卡片不在第一批）時，焦點改到「選擇標籤」
 function updateList(change, focusSel) {
   const r = currentRoute.name === 'list' ? { ...currentRoute, tags: [...currentRoute.tags] } : parseRoute('#/');
   change(r);
@@ -729,7 +765,8 @@ document.addEventListener('click', e => {
   }
 });
 
-/* ===== 搜尋 ===== */
+/* ===== 搜尋：比對標題、repo、摘要、標籤與內文；內文在 search.json，搜尋框第一次取得焦點時才下載 ===== */
+// bodyFailed：search.json 讀不到，照常搜尋，只是不比對內文
 let idxState = 'idle', idxRows = null, bodyFailed = false, idxGen = 0;
 let searchCtrl = null;
 function resetIndex() {
@@ -742,6 +779,7 @@ function loadIndex() {
   idxState = 'loading';
   const gen = idxGen;
   const body = getData('search').then(s => new Map(s.items.map(x => [x.repo, String(x.text)])))
+    // 格式不對的 search.json 也算讀不到；移出快取，重試時才會重新下載
     .catch(() => { dataCache.delete('search'); return null; });
   Promise.all([getData('articles'), getData('tags'), body]).then(([d, tags, texts]) => {
     if (gen !== idxGen) return;
@@ -776,6 +814,7 @@ searchCtrl = UI.createSearch({
       let worst = -1, snip = '';
       let ok = true;
       for (const term of terms) {
+        // 標題或 repo 開頭 0 > 標題或 repo 包含 1 > 標籤完全相同 2 > 摘要包含 3 > 內文包含 4；同級依推薦程度、再依發現日期
         let s = -1;
         if (r.title.startsWith(term) || r.repo.split('/')[1].startsWith(term)) s = 0;
         else if (r.title.includes(term) || r.repo.includes(term)) s = 1;

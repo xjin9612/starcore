@@ -28,7 +28,8 @@
 body:has(.a-page) .subnav { position: static; }
 .kpi dd.warn { color: var(--warn); }
 
-/* 頁首卡三段：.head、.head-foot（吸頂篩選列）、.head-tail（筆數） */
+/* 頁首卡三段：.head、.head-foot（吸頂篩選列）、.head-tail（筆數）。
+ * 篩選列在桌面吸頂，所以三塊是兄弟元素，不能包在同一個容器裡。 */
 .head.has-foot { padding-bottom: 8px; }
 .head.has-foot:has(+ .head-tail) { padding-bottom: 28px; }
 .head-foot, .head-tail { padding: 0 24px; background: var(--surface); border: 1px solid var(--border); border-top: 0; }
@@ -74,7 +75,7 @@ body:has(.a-page) .subnav { position: static; }
 .rating .pips i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .3; }
 .rating .pips i.on { opacity: 1; }
 
-/* 文章卡片 */
+/* 文章卡片：最寬 4 欄，窄時每張至少 300px、欄數自動減少 */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(300px, calc((100% - 3 * 16px) / 4)), 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
 .card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 8px; height: 100%; }
 .card:hover { border-color: var(--accent); background: var(--hover); }
@@ -94,6 +95,7 @@ body:has(.a-page) .subnav { position: static; }
 .name a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .repo-name { font-size: 14px; color: var(--muted); margin-top: -6px; overflow-wrap: anywhere; font-family: var(--font-mono); }
 .sum { margin: 0; overflow-wrap: anywhere; }
+/* 卡片的空白留在摘要與標籤之間，標籤貼在頁尾上方 */
 .card .tags { margin-top: auto; }
 .tags { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; pointer-events: none; }
 .tag { pointer-events: auto; font-family: var(--font-mono); font-size: 13px; line-height: 24px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--bg); border: 1px solid var(--border); color: var(--ink); cursor: pointer; }
@@ -103,7 +105,7 @@ body:has(.a-page) .subnav { position: static; }
 .tag-more { font-family: var(--font-mono); font-size: 12px; line-height: 24px; padding: 0 6px; color: var(--muted); white-space: nowrap; }
 .c-foot { margin: 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
 
-/* 列表檢視 */
+/* 列表檢視：一篇一列。各列以 subgrid 共用 .rows 的欄，推薦程度、標籤、star 數、日期的欄寬依各列最寬的內容 */
 .rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden;
   display: grid; column-gap: 16px; grid-template-columns: max-content minmax(10em, 16em) minmax(14em, 1fr) minmax(0, max-content) max-content max-content; }
 .rows > li + li { border-top: 1px solid var(--border); }
@@ -130,8 +132,10 @@ body:has(.a-page) .subnav { position: static; }
 .tag-cat { overflow: hidden; }
 .tag-cat h2 { flex: 1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tag-cat h2 small { margin-left: auto; font-size: 14px; line-height: 22px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+/* 格子之間的分隔線：每格畫右緣與下緣，清單往右、往下多 1px，讓最後一欄與最後一列的線被卡片裁掉 */
 .tag-list { list-style: none; margin: 0 -1px -1px 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--border); }
 .tag-card { position: relative; display: grid; align-content: start; gap: 2px; padding: 10px 16px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+/* 名稱與篇數同一列；放不下時篇數換到下一列，名稱不在字中間拆開 */
 .tc-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; }
 .tag-card:hover { background: var(--hover); }
 .tag-card a { min-width: 0; font-size: 14px; font-weight: 700; text-decoration: none; font-family: var(--font-mono); overflow-wrap: break-word; outline: none; }
@@ -144,6 +148,7 @@ body:has(.a-page) .subnav { position: static; }
 
 /* 文章頁 */
 .a-mini { display: none; }
+/* 返回文字含篩選條件時會很長：允許換行，不超出版面 */
 .back { margin: 16px 0 0; max-width: 100%; height: auto; min-height: 36px; padding: 6px 12px; white-space: normal; text-align: left; }
 .a-layout { margin-top: 16px; display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; grid-template-areas: 'toc head side' 'toc body side'; gap: 16px; align-items: start; }
 .a-head { grid-area: head; }
@@ -181,7 +186,7 @@ body:has(.a-page) .subnav { position: static; }
 .toc a:hover { color: var(--ink); background: var(--accent-soft); }
 .toc a[aria-current="true"] { color: var(--ink); background: var(--accent-soft); font-weight: 600; }
 
-/* 文章內文：維持填滿欄寬 */
+/* 文章內文：Markdown 轉出來的 HTML */
 .md { padding: 20px 24px 8px; overflow-wrap: anywhere; }
 .md h2 { font-size: 22px; line-height: 30px; margin: 32px 0 12px; scroll-margin-top: 4px; }
 .md > :first-child { margin-top: 0; }
@@ -219,13 +224,16 @@ a.tag { display: inline-block; text-decoration: none; }
 
 /* 響應式 */
 @media (min-width: 721px) {
+  /* 吸頂時用陰影畫上下緣線，不改變高度，捲動位置不會跳動 */
   .filters.is-stuck { box-shadow: inset 0 1px 0 var(--border), 0 1px 0 var(--border); }
 }
 @media (max-width: 1400px) {
+  /* repo 資訊與標頭卡同列，不吸頂；目錄與內文同列，捲動內文時保持吸頂 */
   .a-layout { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: 'head side' 'body toc'; }
   .a-side { position: static; max-height: none; overflow-y: visible; }
 }
 @media (max-width: 1280px) {
+  /* 標籤欄放不下時不顯示，摘要保有 14em */
   .rows { grid-template-columns: max-content minmax(9em, 14em) minmax(14em, 1fr) max-content max-content; }
   .row .tags { display: none; }
 }
@@ -233,6 +241,7 @@ a.tag { display: inline-block; text-decoration: none; }
   .a-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'head head' 'side toc' 'body body'; }
   .a-toc { position: static; max-height: none; overflow-y: visible; }
   .tag-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* 摘要移到標題下方 */
   .rows { grid-template-columns: max-content minmax(0, 1fr) max-content max-content; }
   .row { align-items: start; }
   .row .sum { grid-column: 2 / -1; grid-row: 2; }
@@ -246,6 +255,7 @@ a.tag { display: inline-block; text-decoration: none; }
   .block-head { padding: 12px 16px; }
   .tag-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tag-card { padding: 10px 12px; }
+  /* 單行，子項的寬度才會以容器為準，.seg 的 max-width: 100% 才能生效 */
   .filters { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
   .f-group { flex-wrap: wrap; }
   .f-right { margin-left: 0; flex-wrap: wrap; }
