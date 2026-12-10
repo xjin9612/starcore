@@ -241,8 +241,8 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 - `<!-- site:repo-link -->` 到 `<!-- /site:repo-link -->`：頁尾的 GitHub 連結，`__REPO_URL__`、`__REPO_NAME__` 換成實際值。repo 依序取 `GITHUB_REPOSITORY` 環境變數與 git 的 `origin` remote（主機必須是 github.com）；都取不到時移除整段。
 - `<!-- site:starstrata-link -->` 到 `<!-- /site:starstrata-link -->`、`<!-- site:starfault-link -->` 到 `<!-- /site:starfault-link -->`：頁尾家族導覽裡的 starstrata、starfault 連結，`__STARSTRATA_URL__`、`__STARFAULT_URL__` 換成 `starstrata.url`、`starfault.url`；空字串時移除整段。
 - `index.html` 引用的本地 `.css`、`.js`（含 `shared/` 等子目錄，不含 `..`）網址加上 `?v=` 與檔案內容 SHA-256 的前 10 碼。檔案一改網址就變，瀏覽器不會沿用 GitHub Pages 快取的舊檔。
-- 頁尾依 starbedrock README 的共通原則：左邊是「地層觀測站」與三站的按鈕，右邊是 GitHub 原始碼按鈕。按鈕有外框並附各站 icon；starcore 是目前這站，用主色框標出，不做連結。
-- `web/family/` 的 icon 複製自其他 repo，對方換 icon 時要重新複製：`starstrata.svg`、`starfault.svg` 來自各 repo 的 `assets/icon.svg`，`observatory.svg` 來自 starbedrock 的 `telegram/group-photo.svg`。
+- 頁尾是三站共通的家族導覽：左邊是「地層觀測站」與三站的按鈕，右邊是 GitHub 原始碼按鈕。按鈕有外框並附各站 icon；starcore 是目前這站，用主色框標出，不做連結。
+- `web/family/` 的 icon 是複本，來源換 icon 時要重新複製：`starstrata.svg`、`starfault.svg` 來自各 repo 的 `assets/icon.svg`；`observatory.svg` 是地層觀測站的群組頭像。
 
 ## 網站資料
 
@@ -309,7 +309,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 
 - 篩選：推薦程度單選；標籤多選、取交集。標籤面板的數字是「再加上這個標籤後剩幾篇」，0 篇的標籤停用（已選的除外）。
 - 網址裡不存在的標籤、推薦程度，以及 `recent`、`archived` 的其他值直接忽略，並把網址改回乾淨的寫法。
-- 長清單依 starbedrock README 的共通原則分批顯示：每批卡片檢視 24 篇、列表檢視 48 篇；清單下方有「顯示更多（還有 N 篇）」按鈕，捲到接近按鈕時自動再接一批，自動載入到 4 批為止，之後只用按鈕，頁尾才捲得到。只附加新項目、不重繪已顯示的項目；載入後由 `aria-live` 念出已顯示篇數，按按鈕時焦點移到第一個新項目。超過一批才有這一區。改篩選、排序或檢視時從第一批重新開始，返回時還原已載入的篇數；自動載入的上限依目前的檢視計算；沒有 `IntersectionObserver` 時只用按鈕。
+- 長清單依三站共通的原則分批顯示：每批卡片檢視 24 篇、列表檢視 48 篇；清單下方有「顯示更多（還有 N 篇）」按鈕，捲到接近按鈕時自動再接一批，自動載入到 4 批為止，之後只用按鈕，頁尾才捲得到。只附加新項目、不重繪已顯示的項目；載入後由 `aria-live` 念出已顯示篇數，按按鈕時焦點移到第一個新項目。超過一批才有這一區。改篩選、排序或檢視時從第一批重新開始，返回時還原已載入的篇數；自動載入的上限依目前的檢視計算；沒有 `IntersectionObserver` 時只用按鈕。
 - 數字列的數字是連結：收藏文章 → `#/`、必備 → `?rating=must`、近 30 天新增 → `?recent=30`、已封存 → `?archived=1`；0 篇時不是連結。
 - 搜尋以空白分詞，每個詞都要符合；一篇的名次取各詞中最低的一級。
 - 搜尋排序：標題或 repo 開頭 > 標題或 repo 包含 > 標籤完全相同（可加 `#`）> 摘要包含 > 內文包含（2 個字以上，或單一中文字）；同級依推薦程度，再依發現日期。
