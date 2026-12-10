@@ -550,6 +550,23 @@ def test_search_with_malformed_articles_shows_the_error(
     trackers[page].errors.clear()  # app.js 以 console.error 記下列表頁的讀取失敗
 
 
+def test_search_index_failure_retries_when_search_box_is_focused_again(
+    page: Page, base_url: str, trackers: dict[Page, Tracker]
+) -> None:
+    fail_data(page)
+    goto(page, base_url)
+    page.click("#q")
+    page.keyboard.type("nginx")
+    expect(page.locator("#qRetry")).to_be_visible()
+    page.unroute("**/data/**")
+    page.locator("#q").blur()
+    page.locator("#q").focus()
+    expect(page.locator(".dd-item")).to_have_count(1)
+    assert dd_names(page) == ["NGINX"]
+    trackers[page].errors.clear()
+    trackers[page].failed.clear()
+
+
 def test_search_shows_first_results_only(page: Page, base_url: str) -> None:
     goto(page, base_url)
     page.click("#q")

@@ -284,6 +284,7 @@
 
     input.addEventListener('focus', () => {
       dismissed = false;
+      if (getState() === 'error') resetIndex();
       if (getState() === 'idle') loadIndex();
       if (input.value.trim()) update();
     });
