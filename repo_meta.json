@@ -23,6 +23,14 @@
   "pushed_at": "2026-12-22",
   "stars": 27919
  },
+ "DietrichGebert/ponytail": {
+  "archived": false,
+  "fetched_at": "2026-12-22T14:09:57+00:00",
+  "language": "JavaScript",
+  "license": "MIT",
+  "pushed_at": "2026-12-15",
+  "stars": 218119
+ },
  "File-New-Project/EarTrumpet": {
   "archived": false,
   "fetched_at": "2026-12-22T04:08:21+00:00",
@@ -414,6 +422,14 @@
   "license": "MIT",
   "pushed_at": "2026-12-20",
   "stars": 83815
+ },
+ "mksglu/context-mode": {
+  "archived": false,
+  "fetched_at": "2026-12-22T14:09:57+00:00",
+  "language": "JavaScript",
+  "license": null,
+  "pushed_at": "2026-12-22",
+  "stars": 43850
  },
  "motiondivision/motion": {
   "archived": false,
