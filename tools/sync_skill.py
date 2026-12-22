@@ -49,7 +49,7 @@ def blocks(vocab: Vocab) -> dict[str, str]:
     status = next((c for c in vocab.categories if c.key == STATUS), None)
     if status is not None:
         rules.append(f"還不穩定時才加「{status.label}」標籤；穩定可用的項目不加。")
-    rules.append("「今日上榜」與「已封存」由網站自動判斷，不要寫進 tags。")
+    rules.append("「Trending」與「已封存」由網站自動判斷，不要寫進 tags。")
     owner_only = [f"`{t}`" for t in OWNER_ONLY if vocab.category_of(t) is not None]
     if owner_only:
         rules.append(f"{'、'.join(owner_only)} 只在使用者明確指定時才加。")

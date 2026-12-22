@@ -57,14 +57,14 @@ def test_render_follows_the_vocabulary(sync: ModuleType) -> None:
     assert "| 新級 | a\\|b |" in new
     assert "欄位 `source` 擇一：社群、starstrata、其他、部落格。" in new
     assert "4. 還不穩定時才加「穩定度」標籤" in new and "專案狀態" not in new
-    assert "5. 「今日上榜」與「已封存」由網站自動判斷" in new
+    assert "5. 「Trending」與「已封存」由網站自動判斷" in new
 
 
 def test_status_rule_is_omitted_without_status_category(sync: ModuleType) -> None:
     vocab = load_vocab(ROOT / "tags.toml")
     categories = tuple(c for c in vocab.categories if c.key != "status")
     new = sync.render(BLOCKS, dataclasses.replace(vocab, categories=categories))
-    assert "還不穩定時才加" not in new and "4. 「今日上榜」與「已封存」" in new
+    assert "還不穩定時才加" not in new and "4. 「Trending」與「已封存」" in new
 
 
 def test_rules_name_categories_and_owner_only_tags(sync: ModuleType) -> None:

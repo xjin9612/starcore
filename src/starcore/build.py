@@ -12,6 +12,7 @@ from typing import Any
 
 from starcore.articles import Article
 from starcore.render import plain_text, render_body
+from starcore.starstrata import Boards
 from starcore.vocab import Vocab
 
 type RepoMeta = Mapping[str, Mapping[str, Any]]
@@ -30,8 +31,9 @@ class SiteData:
     generated_at: datetime
     tracked: Collection[str] = field(default_factory=frozenset)
     """starstrata 有追蹤的 repo，小寫的 owner/name。"""
-    trending: Collection[str] = field(default_factory=frozenset)
-    """今天在 starstrata 任一 Trending 榜上的 repo，小寫的 owner/name。"""
+    trending: Boards = field(default_factory=dict)
+    trending_date: str | None = None
+    """trending 的資料日期；None 表示不知道。"""
     starstrata_url: str | None = None
 
 
@@ -55,6 +57,7 @@ def _item(a: Article, meta: Mapping[str, Any], data: SiteData) -> dict[str, Any]
         "repo_meta": dict(meta),
         "in_starstrata": a.repo.lower() in data.tracked,
         "trending": a.repo.lower() in data.trending,
+        "trending_boards": [list(b) for b in data.trending.get(a.repo.lower(), ())],
     }
 
 
@@ -122,5 +125,6 @@ def write_data(out: Path, data: SiteData) -> None:
             "locale": data.locale,
             "timezone": data.timezone,
             "starstrata_url": data.starstrata_url,
+            "trending_date": data.trending_date,
         },
     )

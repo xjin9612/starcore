@@ -71,7 +71,7 @@ uv run python tools/sync_skill.py
 - 測試用的資料放在 `tests/fixtures/`：
   - `articles/`：10 篇示意文章，由 `make_samples.py` 產生。`tests/test_build.py` 檢查兩者一致，改文章時改產生器再重新產生。
   - `repo_meta.json`：示意文章的 repo 資訊。
-  - `starstrata/`：starstrata 的 `search-index.json` 與 `trending.json`，格式與 starstrata 網站發布的相同。
+  - `starstrata/`：starstrata 的 `search-index.json`、`trending.json` 與 `meta.json`，格式與 starstrata 網站發布的相同。
   - `graphql/repos.json`：GitHub GraphQL 的真實回應，含查不到的 repo 與大小寫不同的名稱。
 - 示意文章只放在 `tests/fixtures/`，不放進 `articles/`。
 - 瀏覽器測試放在 `tests/e2e/`，標記為 `e2e`，預設的 `pytest` 不執行。
@@ -211,14 +211,14 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 
 ## starstrata 連動
 
-建置時讀 starstrata 已發布的資料（`<starstrata.url>data/search-index.json` 與 `data/trending.json`），不改 starstrata 的程式：
+建置時讀 starstrata 已發布的資料（`<starstrata.url>` 底下的 `data/search-index.json`、`data/trending.json` 與 `data/meta.json`），不改 starstrata 的程式：
 
 - `in_starstrata`：`search-index.json` 有這個 repo（不分大小寫），文章頁附上 starstrata 詳細頁的連結。
-- `trending`：在 `trending.json` 的任何一個榜上（任何期間、任何語言），卡片與文章頁顯示「今日上榜」。`tags.toml` 不設 `trending` 標籤。
-- 只讀兩個欄位：`search-index.json` 每列的第一個值（`full_name`），`trending.json` 每筆的 `full_name`。
-- 兩個檔案各自處理。讀不到（連線失敗、HTTP 錯誤、不是 JSON、格式不符）時記警告，對應的欄位全部是 `false`，建置照常完成。5xx 與連線錯誤最多嘗試 3 次。
-- `starstrata.url` 是空字串時不讀取，兩個欄位都是 `false`。
-- `starcore site --starstrata-index <檔案> --starstrata-trending <檔案>` 改讀本機檔案，測試與離線建置用。
+- `trending`：在 `trending.json` 的任何一個榜上（任何期間、任何語言），卡片與文章頁顯示「Trending」，提示文字列出資料日期與各榜的期間、語言。`tags.toml` 不設 `trending` 標籤。
+- 只讀三個欄位：`search-index.json` 每列的第一個值（`full_name`），`trending.json` 每筆的 `full_name`，`meta.json` 的 `data_date`。
+- 三個檔案各自處理。讀不到（連線失敗、HTTP 錯誤、不是 JSON、格式不符）時記警告，前兩個檔案對應的欄位全部是 `false`，資料日期是 `null`，建置照常完成。5xx 與連線錯誤最多嘗試 3 次。
+- `starstrata.url` 是空字串時不讀取，兩個欄位都是 `false`，資料日期是 `null`。
+- `starcore site --starstrata-index <檔案> --starstrata-trending <檔案>` 改讀本機檔案，測試與離線建置用。指定 `--starstrata-trending` 時不讀 `meta.json`，資料日期是 `null`。
 - starstrata 建置時讀本站的 `data/articles.json`（`repo`、`rating`）與 `data/tags.json`（`ratings` 的 `key`、`label`、`label_en`），在 repo 詳細頁附上推薦程度與文章連結。這幾個欄位是給 starstrata 的公開介面，改名或改格式時要同步改 starstrata 的 `src/starstrata/starcore.py`。
 - 文章網址的格式 `#/a/<owner>/<name>` 也在這個介面裡，改路由時一樣要同步。
 - starstrata 的 `notes.toml` 的 `article` 只用於 starcore 以外的文章。
@@ -248,9 +248,9 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 
 | 檔案 | 內容 |
 |---|---|
-| `data/meta.json` | `count`、`ratings`（各推薦程度的篇數）、`archived`（repo 已封存的篇數）、`latest`（最新的 `discovered`）、`repo_meta_at`（文章的 repo 資訊最後抓取時間）、`generated_at`、`locale`、`timezone`、`starstrata_url`（沒有設定時為 `null`） |
+| `data/meta.json` | `count`、`ratings`（各推薦程度的篇數）、`archived`（repo 已封存的篇數）、`latest`（最新的 `discovered`）、`repo_meta_at`（文章的 repo 資訊最後抓取時間）、`generated_at`、`locale`、`timezone`、`starstrata_url`（沒有設定時為 `null`）、`trending_date`（starstrata 榜單的資料日期，讀不到時為 `null`） |
 | `data/tags.json` | `ratings[]`（`key, label, label_en, desc, desc_en`）、`sources[]`（`key, label, label_en`）、`categories[]`（`key, label, label_en, required, tags[]`；`tags[]` 是 `tag, desc, desc_en, count`） |
-| `data/articles.json` | `items[]`，依 `discovered` 新到舊，同一天依 repo 名稱：`repo, title, summary, discovered, homepage, tags, rating（代碼）, source（代碼）, source_url, repo_meta, in_starstrata, trending` |
+| `data/articles.json` | `items[]`，依 `discovered` 新到舊，同一天依 repo 名稱：`repo, title, summary, discovered, homepage, tags, rating（代碼）, source（代碼）, source_url, repo_meta, in_starstrata, trending, trending_boards`。`trending_boards` 是上榜的 `[期間, 語言]` 陣列，用 starstrata 的代號，總榜的語言是 `all` |
 | `data/search.json` | `items[]`，順序同 `articles.json`：`repo, text` |
 | `data/articles/<owner>/<name>.json` | `{ repo, html, toc }` |
 
@@ -338,7 +338,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
   - `GITHUB_TOKEN` 權限為 `contents: write`。`GITHUB_TOKEN` push 的 commit 不會再觸發 workflow。
 - `build` job 在 `check` 與 `meta` 之後執行，checkout 分支最新的 commit；`meta` 失敗時仍用現有資料照常部署。
 - `notify` job 只在 push 時執行，在 `deploy` 成功後發送新文章通知。checkout 完整歷史，比較 `github.event.before` 與 `github.sha`。
-- 每日排程在 UTC 23:41，晚於 starstrata 的每日更新，「今日上榜」才會對上 starstrata 當天的榜單。
+- 每日排程在 UTC 23:41，晚於 starstrata 的每日更新，「Trending」標示才會對上 starstrata 當天的榜單。
 - Dependabot 每週檢查 uv 套件與 GitHub Actions 的更新（`.github/dependabot.yml`）。
 - GitHub Pages 的來源要設成 GitHub Actions。
 - 改 workflow 後在本機用 actionlint 檢查。actionlint 1.7.12 還不認得 `ubuntu-26.04` 與 `concurrency.queue`，這兩項要忽略：

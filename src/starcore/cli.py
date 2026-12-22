@@ -74,6 +74,7 @@ def cmd_site(args: argparse.Namespace, cfg: Config) -> int:
         generated_at=datetime.now(UTC),
         tracked=strata.tracked,
         trending=strata.trending,
+        trending_date=strata.trending_date,
         starstrata_url=cfg.starstrata_url or None,
     )
     assets = [args.assets / "icon.svg", args.assets / SOCIAL_PREVIEW]

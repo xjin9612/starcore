@@ -176,12 +176,22 @@ function renderTabs(route, meta) {
 const starsHtml = m => m.stars == null ? ''
   : `<span class="stars">${ICON.star}<span aria-hidden="true">${fmt(m.stars)}</span><span class="sr">${esc(t(m.stars === 1 ? 'stars.srOne' : 'stars.sr', { n: fmt(m.stars) }))}</span></span>`;
 
+// 榜單的語言是 starstrata 的代號，不在表裡的直接顯示代號
+const BOARD_LANGS = { python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java', go: 'Go', rust: 'Rust' };
+function trendingHtml(a) {
+  if (!a.trending) return '';
+  const boards = a.trending_boards.map(([period, lang]) => t('board', { period: t('period.' + period), lang: lang === 'all' ? t('board.all') : BOARD_LANGS[lang] || lang }));
+  const date = META?.trending_date;
+  const text = t(date ? 'flag.trendingOn' : 'flag.trendingAt', { date, boards: boards.join(t('board.sep')) });
+  return `<span class="flag trending" title="${esc(text)}"><span aria-hidden="true">${t('flag.trending')}</span><span class="sr">${esc(text)}</span></span>`;
+}
+
 function cardHtml(a, route, heading = 'h2') {
   const sel = new Set(route?.tags || []);
   const m = a.repo_meta || {};
   const flags = [
     m.archived ? `<span class="flag archived" title="${esc(t('flag.archivedTitle'))}">${t('flag.archived')}</span>` : '',
-    a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
+    trendingHtml(a)
   ].join('');
   return `<li><article class="card" data-repo="${esc(a.repo)}">
     <div class="c-top">${ratingHtml(a.rating)}${m.missing ? '' : langHtml(m.language)}${starsHtml(m)}${flags ? `<span class="flags">${flags}</span>` : ''}</div>
@@ -199,7 +209,7 @@ function rowHtml(a, route) {
   const m = a.repo_meta || {};
   const flags = [
     m.archived ? `<span class="flag archived" title="${esc(t('flag.archivedTitle'))}">${t('flag.archived')}</span>` : '',
-    a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
+    trendingHtml(a)
   ].join('');
   const extraTags = a.tags.length > 2 ? `<li class="tag-more" aria-hidden="true">+${a.tags.length - 2}</li>` : '';
   return `<li><article class="row" data-repo="${esc(a.repo)}">
@@ -445,7 +455,7 @@ async function viewArticle(route, meta, all) {
     .sort((p, q) => q.n - p.n || (VOCAB.rating[p.x.rating]?.rank ?? 9) - (VOCAB.rating[q.x.rating]?.rank ?? 9) || q.x.discovered.localeCompare(p.x.discovered)).slice(0, RELATED_MAX).map(r => r.x);
   const flags = [
     m.archived ? `<span class="flag archived" title="${esc(t('flag.archivedTitle'))}">${t('flag.archived')}</span>` : '',
-    a.trending ? `<span class="flag trending" title="${esc(t('flag.trendingTitle'))}">${t('flag.trending')}</span>` : ''
+    trendingHtml(a)
   ].join('');
   return `<div class="a-page">${backHtml()}
     <div class="a-mini" hidden><div class="a-mini-in">${backHtml('a-mini-back')}<span class="a-mini-title">${esc(a.title)}</span></div></div>

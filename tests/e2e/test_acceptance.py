@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import quote
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from tests.e2e.conftest import (
     GITHUB_REPO,
@@ -326,7 +326,11 @@ def test_missing_repo(page: Page, base_url: str) -> None:
 def test_archived_and_trending_flags(page: Page, base_url: str) -> None:
     goto(page, base_url)
     expect(card(page, "legacy-sync").locator(".flag.archived")).to_have_text("已封存")
-    expect(card(page, "superpowers").locator(".flag.trending")).to_have_text("今日上榜")
+    flag = card(page, "superpowers").locator(".flag.trending")
+    boards = "GitHub Trending：日榜 全部語言、週榜 Python"
+    expect(flag.locator("[aria-hidden]")).to_have_text("Trending")
+    expect(flag).to_have_attribute("title", boards)
+    expect(flag.locator(".sr")).to_have_text(boards)
     expect(card(page, "NGINX").locator(".flag")).to_have_count(0)
     expect(page.locator(".kpi dd.warn")).to_be_visible()
     assert kpi_values(page)[3] == "1"
@@ -334,7 +338,23 @@ def test_archived_and_trending_flags(page: Page, base_url: str) -> None:
     expect(page.locator(".a-badges .flag.archived")).to_be_visible()
     expect(page.locator(".repo-card dd.warn")).to_have_text("已封存")
     goto(page, base_url + "#/a/obra/superpowers")
-    expect(page.locator(".a-badges .flag.trending")).to_have_text("今日上榜")
+    expect(page.locator(".a-badges .flag.trending")).to_have_attribute("title", boards)
+
+
+def test_trending_flag_shows_the_data_date(page: Page, base_url: str, server_url: str) -> None:
+    def dated(route: Route) -> None:
+        route.fulfill(json=route.fetch().json() | {"trending_date": "2026-11-24"})
+
+    page.route("**/data/meta.json", dated)
+    goto(page, base_url)
+    flag = card(page, "superpowers").locator(".flag.trending")
+    expect(flag).to_have_attribute(
+        "title", "2026-11-24 的 GitHub Trending：日榜 全部語言、週榜 Python"
+    )
+    goto(page, server_url + "en/#/?view=list")
+    expect(page.locator(".flag.trending").first).to_have_attribute(
+        "title", re.compile(r"^GitHub Trending on 2026-11-24: all languages \((daily|weekly)\)")
+    )
 
 
 def test_not_found_page_takes_focus(page: Page, base_url: str) -> None:

@@ -15,7 +15,7 @@ starcore 是值得收藏的 GitHub 項目評測文章站。每篇文章介紹一
 
 - 收藏文章頁：卡片與列表兩種檢視、四級推薦程度、標籤交集篩選、搜尋、三種排序；標籤總覽；文章頁有目錄、repo 資訊卡與相關文章。
 - repo 資訊（star、語言、授權、最後 push、是否封存）每天從 GitHub 抓取並 commit 到 `repo_meta.json`，文章裡不寫會過期的數字。
-- starstrata 有追蹤的文章附上它的 repo 頁連結；今天在 starstrata Trending 榜上的 repo 標示「今日上榜」。
+- starstrata 有追蹤的文章附上它的 repo 頁連結；在 starstrata 最新 Trending 榜（日榜、週榜、月榜）上的 repo 標示「Trending」。
 - 每篇新文章發一則 Telegram 訊息。介面可選繁體中文或英文，有淺色與深色主題。
 - 全部在 GitHub Actions 與 GitHub Pages 上執行，不需要伺服器。
 

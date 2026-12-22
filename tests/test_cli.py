@@ -34,7 +34,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class FakeStarstrata:
-    """回應 starstrata 網站的兩個資料檔，內容取自 tests/fixtures/starstrata/。"""
+    """回應 starstrata 網站的資料檔，內容取自 tests/fixtures/starstrata/。"""
 
     def __init__(self, status: int = 200) -> None:
         self.status = status
@@ -426,8 +426,10 @@ def test_site_marks_starstrata_tracking_and_trending(
         "firecrawl/firecrawl",
     }
     base = STARSTRATA_URL
-    assert fake_starstrata.urls == [base + "data/search-index.json", base + "data/trending.json"]
-    assert read(repo / "_site/data/meta.json")["starstrata_url"] == base
+    names = ("search-index", "trending", "meta")
+    assert fake_starstrata.urls == [f"{base}data/{name}.json" for name in names]
+    meta = read(repo / "_site/data/meta.json")
+    assert (meta["starstrata_url"], meta["trending_date"]) == (base, "2026-11-25")
 
 
 def test_site_builds_when_starstrata_is_offline(
@@ -437,7 +439,7 @@ def test_site_builds_when_starstrata_is_offline(
     assert main(["site"]) == 0
     items = read(repo / "_site/data/articles.json")["items"]
     assert len(items) == 10 and not any(i["in_starstrata"] or i["trending"] for i in items)
-    assert caplog.text.count("讀不到 starstrata") == 2
+    assert caplog.text.count("讀不到 starstrata") == 3
 
 
 def test_site_reads_local_starstrata_files(repo: Path, fake_starstrata: FakeStarstrata) -> None:
