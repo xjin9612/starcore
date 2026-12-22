@@ -1577,6 +1577,7 @@ def test_mobile_list_view_shows_stars_and_date(open_page: OpenPage, base_url: st
     """手機列表檢視保留精簡的 star 與日期列。"""
     page = open_page(390, 800)
     goto(page, base_url)
+    page.click("[data-viewopts]")
     page.click('[data-view="list"]')
     meta = page.locator("#listItems .row .r-meta").first
     expect(meta).to_be_visible()
@@ -1701,3 +1702,26 @@ def test_data_requests_revalidate_with_the_server(page: Page, base_url: str) -> 
     fetches: list[list[str | None]] = page.evaluate("window.__fetches")
     assert [u for u, _ in fetches if "data/articles/nginx" in str(u)], fetches
     assert all(cache == "no-cache" for _, cache in fetches), fetches
+
+
+def test_mobile_view_and_sort_are_collapsed_until_opened(
+    open_page: Callable[..., Page], base_url: str
+) -> None:
+    page = open_page(390, 844)
+    goto(page, base_url)
+    name = page.locator("#listItems .name").first.bounding_box()
+    assert name and name["y"] + name["height"] <= 844, "第一篇的標題在首屏內"
+    toggle, sort = page.locator("[data-viewopts]"), page.locator('[data-sort="stars"]')
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(sort).to_be_hidden()
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    sort.click()
+    # 重繪後維持展開，焦點留在按下的按鈕。
+    expect(sort).to_be_focused()
+    expect(page.locator(".summary-line")).to_contain_text("star")
+    toggle.click()
+    expect(sort).to_be_hidden()
+    page.set_viewport_size({"width": 1280, "height": 844})
+    expect(toggle).to_be_hidden()
+    expect(sort).to_be_visible()

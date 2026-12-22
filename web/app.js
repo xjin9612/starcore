@@ -313,6 +313,8 @@ function filterTagPanel(query) {
   });
 }
 
+// 手機版「檢視與排序」是否展開
+let viewOpts = false;
 function filtersHtml(items, route) {
   const ratings = [{ key: 'all', name: t('filter.all') }, ...VOCAB.ratings];
   const seg = ratings.map(r => `<button type="button" data-rating="${esc(r.key)}" aria-pressed="${route.rating === r.key}">${esc(r.name)}</button>`).join('');
@@ -329,8 +331,9 @@ function filtersHtml(items, route) {
   return `<div class="head-foot filters" id="filters">
       <div class="f-group"><span class="f-label" id="fRating">${t('filter.rating')}</span><div class="seg" role="group" aria-labelledby="fRating">${seg}</div></div>
       <div class="f-group"><button type="button" class="tag-btn" data-tagpanel="toggle" aria-expanded="${open}" aria-controls="tagPanel">${ICON.tag}${t('filter.tagsOpen')}${route.tags.length ? `<span class="badge">${route.tags.length}</span>` : ''}</button>
+        <button type="button" class="tag-btn opts-btn" data-viewopts aria-expanded="${viewOpts}" aria-controls="viewOpts">${t('filter.viewOpts')}</button>
         <div class="selected">${selected}${clear}</div></div>
-      <div class="f-right"><div class="f-group"><span class="f-label" id="fView">${t('filter.view')}</span><div class="seg" role="group" aria-labelledby="fView">${views}</div></div>
+      <div class="f-right${viewOpts ? ' open' : ''}" id="viewOpts"><div class="f-group"><span class="f-label" id="fView">${t('filter.view')}</span><div class="seg" role="group" aria-labelledby="fView">${views}</div></div>
         <div class="f-group"><span class="f-label" id="fSort">${t('filter.sort')}</span><div class="seg" role="group" aria-labelledby="fSort">${sorts}</div></div></div>
       ${tagPanelHtml(items, route)}
     </div>`;
@@ -744,6 +747,10 @@ document.addEventListener('click', e => {
     });
   } else if (b.dataset.rating) {
     updateList(r => { r.rating = b.dataset.rating; }, `[data-rating="${CSS.escape(b.dataset.rating)}"]`);
+  } else if (b.hasAttribute('data-viewopts')) {
+    viewOpts = !viewOpts;
+    b.setAttribute('aria-expanded', String(viewOpts));
+    $('#viewOpts').classList.toggle('open', viewOpts);
   } else if (b.dataset.sort) {
     updateList(r => { r.sort = b.dataset.sort; }, `[data-sort="${b.dataset.sort}"]`);
   } else if (b.dataset.view) {
