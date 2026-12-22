@@ -12,7 +12,7 @@ import pytest
 
 from starcore.articles import Article, ArticleError, load_articles, parse_front_matter, validate
 from starcore.build import SiteData, write_data
-from starcore.render import RESERVED_IDS, TEXT_MAX, images, plain_text, render_body
+from starcore.render import RESERVED_IDS, images, plain_text, render_body
 from starcore.vocab import Vocab, load_vocab
 from tests.scripts import load_script
 
@@ -316,9 +316,9 @@ def test_plain_text_keeps_inline_markup_words_together() -> None:
     assert plain_text("<ul><li>a</li><li>b</li></ul><p>c<br />d</p><h3>e</h3>") == "a b c d e"
 
 
-def test_plain_text_unescapes_and_truncates() -> None:
+def test_plain_text_unescapes_and_keeps_the_whole_article() -> None:
     assert plain_text("<p>a &amp; &lt;b&gt;</p>\n<p>c</p>") == "a & <b> c"
-    assert len(plain_text("<p>" + "x" * (TEXT_MAX + 10) + "</p>")) == TEXT_MAX
+    assert plain_text("<p>" + "x" * 20_000 + "</p><p>結尾</p>").endswith("x 結尾")
 
 
 def test_articles_are_sorted_newest_first_then_by_repo(tmp_path: Path, vocab: Vocab) -> None:

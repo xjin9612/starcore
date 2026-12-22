@@ -254,7 +254,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 | `data/search.json` | `items[]`，順序同 `articles.json`：`repo, text` |
 | `data/articles/<owner>/<name>.json` | `{ repo, html, toc }` |
 
-- `text` 是內文的純文字（前 4,000 字），給搜尋用；區塊之間以空白分隔，粗體、連結等行內標記不插入空白。收藏文章頁只讀 `articles.json`；搜尋框第一次取得焦點時才讀 `search.json`。搜尋直接比對 `text`，不另外建索引。
+- `text` 是內文全文的純文字，給搜尋用；區塊之間以空白分隔，粗體、連結等行內標記不插入空白。收藏文章頁只讀 `articles.json`；搜尋框第一次取得焦點時才讀 `search.json`。搜尋直接比對 `text`，不另外建索引。
 - `rating`、`source` 輸出代碼（`must`、`rec`、`ref`、`watch`；`community`、`starstrata`、`other`），文字由 `tags.json` 依介面語言選用。
 
 ## 通知

@@ -10,9 +10,6 @@ from urllib.parse import urlsplit
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-# search.json 的 text 欄位上限（字元）。
-TEXT_MAX = 4000
-
 # web/index.html 與 app.js 裡全小寫的 id。段落 id 一律小寫，不能與它們相同；測試檢查清單完整。
 RESERVED_IDS = frozenset({"filters", "live", "main", "q", "subnav", "tabs", "view"})
 
@@ -116,7 +113,7 @@ def render_body(md_text: str) -> tuple[str, list[TocEntry]]:
 
 
 def plain_text(body_html: str) -> str:
-    """HTML 轉成單行純文字，截斷到 TEXT_MAX 字元。"""
+    """HTML 轉成單行純文字。"""
     text = re.sub(r"<[^>]+>", "", _BLOCK_TAG.sub(" ", body_html))
     text = html.unescape(text)
-    return re.sub(r"\s+", " ", text).strip()[:TEXT_MAX]
+    return re.sub(r"\s+", " ", text).strip()
