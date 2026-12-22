@@ -1552,6 +1552,9 @@ def test_tag_panel_quick_filter_hides_non_matching_tags(page: Page, base_url: st
     find.fill("dev")
     expect(page.locator('#tagPanel [data-tag="devops"]')).to_be_visible()
     expect(page.locator('#tagPanel [data-tag="ai"]')).to_be_hidden()
+    # 輸入法取消選字的 Esc 不清空欄位。
+    find.dispatch_event("keydown", {"key": "Escape", "isComposing": True, "bubbles": True})
+    expect(find).to_have_value("dev")
     find.press("Escape")
     expect(find).to_have_value("")
     expect(page.locator('#tagPanel [data-tag="ai"]')).to_be_visible()

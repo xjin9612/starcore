@@ -525,6 +525,20 @@ def test_search_keyboard_and_no_results(page: Page, base_url: str) -> None:
     expect(page.locator(".dd-empty")).to_have_text("找不到符合「完全不存在的字」的文章")
 
 
+def test_search_ignores_keys_while_composing(page: Page, base_url: str) -> None:
+    goto(page, base_url)
+    url = page.url
+    page.fill("#q", "ai")
+    expect(page.locator(".dd-item").first).to_be_visible()
+    # 結束組字的按鍵可能只帶 keyCode 229，isComposing 是 false。
+    for init in ({"isComposing": True}, {"keyCode": 229}):
+        for key in ("Enter", "Escape"):
+            page.locator("#q").dispatch_event("keydown", {"key": key} | init)
+    expect(page.locator("#q")).to_have_value("ai")
+    expect(page.locator("#qPanel")).to_be_visible()
+    expect(page).to_have_url(url)
+
+
 def test_search_retry_after_index_failure(
     page: Page, base_url: str, trackers: dict[Page, Tracker]
 ) -> None:

@@ -707,7 +707,7 @@ document.addEventListener('input', e => {
 });
 // 焦點在篩選列（含標籤面板）時，Esc 才關閉面板；搜尋框的 Esc 只關搜尋下拉
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || UI.isImeKey(e)) return;
   if (e.target.id === 'tagFind' && e.target.value) {
     e.preventDefault();
     e.target.value = '';
