@@ -38,6 +38,7 @@ def test_languages_have_same_keys_and_variables(dicts: dict[str, dict[str, str]]
 
 # app.js 以 t('<前綴>' + 變數) 組出的 key，regex 看不到，逐一列出。
 DYNAMIC_KEYS = {
+    "period.": {"period.daily", "period.weekly", "period.monthly"},
     "route.": {"route.list", "route.tags"},
     "sort.": {"sort.new", "sort.rating", "sort.stars"},
     "summary.by.": {"summary.by.new", "summary.by.rating", "summary.by.stars"},

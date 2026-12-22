@@ -949,6 +949,7 @@ def test_segmented_buttons_are_fully_visible_on_phones(
 ) -> None:
     page = open_page(width, 800)
     goto(page, f"{server_url}{site}/#/")
+    page.click("[data-viewopts]")
     for seg in page.locator("#filters .seg").all():
         box = seg.bounding_box()
         assert box is not None
