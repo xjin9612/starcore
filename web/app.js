@@ -178,12 +178,19 @@ const starsHtml = m => m.stars == null ? ''
 
 // 榜單的語言是 starstrata 的代號，不在表裡的直接顯示代號
 const BOARD_LANGS = { python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java', go: 'Go', rust: 'Rust' };
-function trendingHtml(a) {
-  if (!a.trending) return '';
+// 部署期間可能讀到沒有 trending_boards 的 articles.json，這時回傳空字串
+function trendingText(a) {
+  if (!Array.isArray(a.trending_boards) || !a.trending_boards.length) return '';
   const boards = a.trending_boards.map(([period, lang]) => t('board', { period: t('period.' + period), lang: lang === 'all' ? t('board.all') : BOARD_LANGS[lang] || lang }));
   const date = META?.trending_date;
-  const text = t(date ? 'flag.trendingOn' : 'flag.trendingAt', { date, boards: boards.join(t('board.sep')) });
-  return `<span class="flag trending" title="${esc(text)}"><span aria-hidden="true">${t('flag.trending')}</span><span class="sr">${esc(text)}</span></span>`;
+  return t(date ? 'flag.trendingOn' : 'flag.trendingAt', { date, boards: boards.join(t('board.sep')) });
+}
+function trendingHtml(a) {
+  if (!a.trending) return '';
+  const text = trendingText(a), label = t('flag.trending');
+  return text
+    ? `<span class="flag trending" title="${esc(text)}"><span aria-hidden="true">${label}</span><span class="sr">${esc(text)}</span></span>`
+    : `<span class="flag trending">${label}</span>`;
 }
 
 function cardHtml(a, route, heading = 'h2') {
@@ -439,7 +446,8 @@ async function viewArticle(route, meta, all) {
     [t('article.github'), ext(ghUrl(a.repo), esc(a.repo))],
     a.homepage ? [t('article.homepage'), ext(a.homepage, esc(a.homepage.replace(/^https:\/\//, '').replace(/\/$/, '')))] : null,
     [t('article.source'), a.source_url ? ext(a.source_url, esc(VOCAB.sources[a.source] || a.source)) : esc(VOCAB.sources[a.source] || a.source)],
-    a.in_starstrata && meta.starstrata_url ? [t('article.starstrata'), ext(starstrataUrl(meta.starstrata_url, a.repo), t('article.starstrataLink'))] : null
+    a.in_starstrata && meta.starstrata_url ? [t('article.starstrata'), ext(starstrataUrl(meta.starstrata_url, a.repo), t('article.starstrataLink'))] : null,
+    a.trending && trendingText(a) ? [t('flag.trending'), esc(trendingText(a))] : null
   ].filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   const unknown = `<span class="unk">${t('article.unknown')}</span>`;
   const repoCard = m.missing

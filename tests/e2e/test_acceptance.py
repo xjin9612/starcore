@@ -339,6 +339,25 @@ def test_archived_and_trending_flags(page: Page, base_url: str) -> None:
     expect(page.locator(".repo-card dd.warn")).to_have_text("已封存")
     goto(page, base_url + "#/a/obra/superpowers")
     expect(page.locator(".a-badges .flag.trending")).to_have_attribute("title", boards)
+    # 手機看不到 title，標頭卡的基本資訊直接寫出來。
+    expect(page.locator(".info dd").last).to_have_text(boards)
+
+
+def test_trending_without_boards_shows_only_the_flag(page: Page, base_url: str) -> None:
+    """部署期間新的 app.js 可能讀到沒有 trending_boards 的 articles.json。"""
+
+    def old(route: Route) -> None:
+        body = route.fetch().json()
+        for item in body["items"]:
+            del item["trending_boards"]
+        route.fulfill(json=body)
+
+    page.route("**/data/articles.json", old)
+    goto(page, base_url)
+    expect(card(page, "superpowers").locator(".flag.trending")).to_have_text("Trending")
+    goto(page, base_url + "#/a/obra/superpowers")
+    expect(page.locator(".a-badges .flag.trending")).to_have_text("Trending")
+    expect(page.locator(".info dt").filter(has_text="Trending")).to_have_count(0)
 
 
 def test_trending_flag_shows_the_data_date(page: Page, base_url: str, server_url: str) -> None:
