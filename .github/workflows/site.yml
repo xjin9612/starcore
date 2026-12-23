@@ -95,8 +95,9 @@ jobs:
           fi
           tz=$(uv run --no-dev python -c 'import tomllib; print(tomllib.load(open("config.toml", "rb"))["site"]["timezone"])')
           git commit -q -m "chore(data): $(TZ="$tz" date +%F) repo 資訊"
+          # 工作區還有未 commit 的變動時，沒有 --autostash 的 git 會拒絕 rebase。
           for attempt in 1 2 3; do
-            if git pull --rebase -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"; then
+            if git pull --rebase --autostash -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"; then
               exit 0
             fi
             git rebase --abort 2> /dev/null || true

@@ -333,7 +333,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - `site.yml` 的 `check` job 跑 `sync_skill.py --check`、ruff、mypy、pytest，失敗時不抓取 repo 資訊也不部署。瀏覽器測試只在 `ci.yml` 跑。
 - `site.yml` 的 `meta` job：
   - 排程與手動執行時查全部文章；push 時加 `--only-new`，只查新文章，新文章部署時就有 repo 資訊。
-  - `repo_meta.json` 有變動才 commit，以 `github-actions[bot]` push 到 `main`；push 失敗時 rebase 後重試，最多 3 次。commit 訊息的日期依 `site.timezone`。
+  - `repo_meta.json` 有變動才 commit，以 `github-actions[bot]` push 到 `main`；push 失敗時 rebase 後重試，最多 3 次。rebase 帶 `--autostash`，未 commit 的變動不擋住 push。commit 訊息的日期依 `site.timezone`。
   - 抓取部分失敗時照常 commit 已取得的資料，job 最後標為失敗。
   - `GITHUB_TOKEN` 權限為 `contents: write`。`GITHUB_TOKEN` push 的 commit 不會再觸發 workflow。
 - `build` job 在 `check` 與 `meta` 之後執行，checkout 分支最新的 commit；`meta` 失敗時仍用現有資料照常部署。
