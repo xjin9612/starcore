@@ -213,11 +213,11 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 
 建置時讀 starstrata 已發布的資料（`<starstrata.url>` 底下的 `data/search-index.json`、`data/trending.json` 與 `data/meta.json`），不改 starstrata 的程式：
 
-- `in_starstrata`：`search-index.json` 有這個 repo（不分大小寫），文章頁附上 starstrata 詳細頁的連結。
+- `starstrata_repo`：`search-index.json` 裡這個 repo 的名稱（比對不分大小寫），沒有時是 `null`。文章頁用它連到 starstrata 的詳細頁：詳細頁的網址區分大小寫，文章的拼法不一定相同。
 - `trending`：在 `trending.json` 的任何一個榜上（任何期間、任何語言），卡片與文章頁顯示「Trending」，提示文字列出資料日期與各榜的期間、語言。`tags.toml` 不設 `trending` 標籤。
 - 只讀三個欄位：`search-index.json` 每列的第一個值（`full_name`），`trending.json` 每筆的 `full_name`，`meta.json` 的 `data_date`。
-- 三個檔案各自處理。讀不到（連線失敗、HTTP 錯誤、不是 JSON、格式不符）時記警告，前兩個檔案對應的欄位全部是 `false`，資料日期是 `null`，建置照常完成。5xx 與連線錯誤最多嘗試 3 次。
-- `starstrata.url` 是空字串時不讀取，兩個欄位都是 `false`，資料日期是 `null`。
+- 三個檔案各自處理。讀不到（連線失敗、HTTP 錯誤、不是 JSON、格式不符）時記警告，`starstrata_repo` 與資料日期是 `null`，`trending` 是 `false`，建置照常完成。5xx 與連線錯誤最多嘗試 3 次。
+- `starstrata.url` 是空字串時不讀取，欄位的值與讀不到時相同。
 - `starcore site --starstrata-index <檔案> --starstrata-trending <檔案>` 改讀本機檔案，測試與離線建置用。指定 `--starstrata-trending` 時不讀 `meta.json`，資料日期是 `null`。
 - starstrata 建置時讀本站的 `data/articles.json`（`repo`、`rating`）與 `data/tags.json`（`ratings` 的 `key`、`label`、`label_en`），在 repo 詳細頁附上推薦程度與文章連結。這幾個欄位是給 starstrata 的公開介面，改名或改格式時要同步改 starstrata 的 `src/starstrata/starcore.py`。
 - 文章網址的格式 `#/a/<owner>/<name>` 也在這個介面裡，改路由時一樣要同步。
@@ -250,7 +250,7 @@ GitHub Actions 每天抓一次每篇文章的 repo 資訊，存成 `repo_meta.js
 |---|---|
 | `data/meta.json` | `count`、`ratings`（各推薦程度的篇數）、`archived`（repo 已封存的篇數）、`latest`（最新的 `discovered`）、`repo_meta_at`（文章的 repo 資訊最後抓取時間）、`generated_at`、`locale`、`timezone`、`starstrata_url`（沒有設定時為 `null`）、`trending_date`（starstrata 榜單的資料日期，讀不到時為 `null`） |
 | `data/tags.json` | `ratings[]`（`key, label, label_en, desc, desc_en`）、`sources[]`（`key, label, label_en`）、`categories[]`（`key, label, label_en, required, tags[]`；`tags[]` 是 `tag, desc, desc_en, count`） |
-| `data/articles.json` | `items[]`，依 `discovered` 新到舊，同一天依 repo 名稱：`repo, title, summary, discovered, homepage, tags, rating（代碼）, source（代碼）, source_url, repo_meta, in_starstrata, trending, trending_boards`。`trending_boards` 是上榜的 `[期間, 語言]` 陣列，用 starstrata 的代號，總榜的語言是 `all` |
+| `data/articles.json` | `items[]`，依 `discovered` 新到舊，同一天依 repo 名稱：`repo, title, summary, discovered, homepage, tags, rating（代碼）, source（代碼）, source_url, repo_meta, starstrata_repo, trending, trending_boards`。`trending_boards` 是上榜的 `[期間, 語言]` 陣列，用 starstrata 的代號，總榜的語言是 `all` |
 | `data/search.json` | `items[]`，順序同 `articles.json`：`repo, text` |
 | `data/articles/<owner>/<name>.json` | `{ repo, html, toc }` |
 

@@ -419,7 +419,7 @@ def test_site_marks_starstrata_tracking_and_trending(
 ) -> None:
     assert main(["site"]) == 0
     items = {i["repo"]: i for i in read(repo / "_site/data/articles.json")["items"]}
-    tracked = {r for r, i in items.items() if i["in_starstrata"]}
+    tracked = {r for r, i in items.items() if i["starstrata_repo"]}
     assert tracked == set(items) - {"example-org/legacy-sync"}
     assert {r for r, i in items.items() if i["trending"]} == {
         "obra/superpowers",
@@ -438,7 +438,7 @@ def test_site_builds_when_starstrata_is_offline(
     monkeypatch.setattr(starstrata, "urllib_transport", FakeStarstrata(status=404))
     assert main(["site"]) == 0
     items = read(repo / "_site/data/articles.json")["items"]
-    assert len(items) == 10 and not any(i["in_starstrata"] or i["trending"] for i in items)
+    assert len(items) == 10 and not any(i["starstrata_repo"] or i["trending"] for i in items)
     assert caplog.text.count("讀不到 starstrata") == 3
 
 
@@ -460,7 +460,9 @@ def test_starstrata_matching_ignores_case(repo: Path) -> None:
     assert main(["site", *args]) == 0
     items = {i["repo"]: i for i in read(repo / "_site/data/articles.json")["items"]}
     assert {r for r, i in items.items() if i["trending"]} == {"toeverything/AFFiNE"}
-    assert {r for r, i in items.items() if i["in_starstrata"]} == {"toeverything/AFFiNE"}
+    assert {r: i["starstrata_repo"] for r, i in items.items() if i["starstrata_repo"]} == {
+        "toeverything/AFFiNE": "TOEVERYTHING/affine"
+    }
 
 
 def test_site_without_starstrata_url(repo: Path, fake_starstrata: FakeStarstrata) -> None:

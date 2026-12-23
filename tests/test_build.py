@@ -357,7 +357,7 @@ def test_site_data_files(tmp_path: Path, vocab: Vocab) -> None:
         "en",
         "UTC",
         NOW,
-        tracked={"o/older"},
+        tracked={"o/older": "O/Older"},
         trending={"o/demo": (("daily", "all"), ("weekly", "go"))},
         trending_date="2026-11-24",
         starstrata_url="https://s.example/",
@@ -365,7 +365,10 @@ def test_site_data_files(tmp_path: Path, vocab: Vocab) -> None:
     write_data(tmp_path / "out", data)
     items = read(tmp_path / "out/articles.json")["items"]
     assert [i["repo"] for i in items] == ["o/demo", "o/older"]
-    assert [(i["in_starstrata"], i["trending"]) for i in items] == [(False, True), (True, False)]
+    assert [(i["starstrata_repo"], i["trending"]) for i in items] == [
+        (None, True),
+        ("O/Older", False),
+    ]
     assert [i["trending_boards"] for i in items] == [[["daily", "all"], ["weekly", "go"]], []]
     assert all("text" not in i for i in items), "內文只放在 search.json"
     search = read(tmp_path / "out/search.json")["items"]

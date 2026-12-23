@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Collection, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -29,8 +29,8 @@ class SiteData:
     locale: str
     timezone: str
     generated_at: datetime
-    tracked: Collection[str] = field(default_factory=frozenset)
-    """starstrata 有追蹤的 repo，小寫的 owner/name。"""
+    tracked: Mapping[str, str] = field(default_factory=dict)
+    """starstrata 有追蹤的 repo：小寫的 owner/name → starstrata 用的名稱。"""
     trending: Boards = field(default_factory=dict)
     trending_date: str | None = None
     """trending 的資料日期；None 表示不知道。"""
@@ -55,7 +55,7 @@ def _item(a: Article, meta: Mapping[str, Any], data: SiteData) -> dict[str, Any]
         "source": a.source,
         "source_url": a.source_url,
         "repo_meta": dict(meta),
-        "in_starstrata": a.repo.lower() in data.tracked,
+        "starstrata_repo": data.tracked.get(a.repo.lower()),
         "trending": a.repo.lower() in data.trending,
         "trending_boards": [list(b) for b in data.trending.get(a.repo.lower(), ())],
     }

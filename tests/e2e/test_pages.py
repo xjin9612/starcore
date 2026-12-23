@@ -371,6 +371,21 @@ def test_article_links(page: Page, base_url: str) -> None:
     assert page.locator('.info a[href*="starstrata"]').count() == 0, "沒有追蹤時不附連結"
 
 
+def test_starstrata_link_uses_its_spelling(page: Page, base_url: str) -> None:
+    """starstrata 的詳細頁網址區分大小寫。"""
+
+    def change(data: Any) -> Any:
+        for item in data["items"]:
+            if item["repo"] == "nginx/nginx":
+                item["starstrata_repo"] = "NGINX/nginx"
+        return data
+
+    patch_json(page, "articles", change)
+    goto(page, base_url + "#/a/nginx/nginx")
+    strata = page.locator('.info a[href*="starstrata"]')
+    assert strata.get_attribute("href") == STARSTRATA_URL + "#/repo/NGINX/nginx"
+
+
 def test_toc_jumps_without_changing_url(page: Page, base_url: str) -> None:
     goto(page, base_url + "#/a/nginx/nginx")
     target = page.locator(".toc a").nth(5)

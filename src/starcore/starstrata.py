@@ -33,23 +33,23 @@ class FormatError(ValueError):
 
 @dataclass(frozen=True)
 class Starstrata:
-    tracked: frozenset[str]
-    """starstrata 有追蹤的 repo，小寫的 owner/name。"""
+    tracked: Mapping[str, str]
+    """starstrata 有追蹤的 repo：小寫的 owner/name → starstrata 用的名稱。"""
     trending: Boards
     trending_date: str | None
     """trending 的資料日期；讀不到時為 None。"""
 
 
-def parse_index(data: Any) -> frozenset[str]:
+def parse_index(data: Any) -> dict[str, str]:
     """search-index.json：[[full_name, language, stars], ...]。"""
     if not isinstance(data, list):
         raise FormatError("search-index.json 不是陣列")
-    names = set()
+    names = {}
     for row in data:
         if not isinstance(row, list) or not row or not isinstance(row[0], str):
             raise FormatError("search-index.json 的列不是 [full_name, ...]")
-        names.add(row[0].lower())
-    return frozenset(names)
+        names[row[0].lower()] = row[0]
+    return names
 
 
 def parse_trending(data: Any) -> Boards:
@@ -118,7 +118,7 @@ def load(
     # 網站上的資料日期不適用於本機的 trending.json。
     local = trending_file is not None
     return Starstrata(
-        tracked=read(INDEX, index_file, parse_index, frozenset()),
+        tracked=read(INDEX, index_file, parse_index, {}),
         trending=read(TRENDING, trending_file, parse_trending, {}),
         trending_date=None if local else read(META, None, parse_data_date, None),
     )

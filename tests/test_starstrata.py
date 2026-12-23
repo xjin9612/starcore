@@ -42,6 +42,7 @@ def item(full_name: str) -> dict[str, Any]:
 
 
 INDEX = [["obra/superpowers", "Shell", 325783], ["NGINX/nginx", None, 1]]
+TRACKED = {"obra/superpowers": "obra/superpowers", "nginx/nginx": "NGINX/nginx"}
 TRENDING = {
     "daily": {"all": [item("A/One")], "rust": []},
     "weekly": {"all": [], "go": [item("b/two"), item("a/one")]},
@@ -56,9 +57,9 @@ META = {"data_date": "2026-11-25", "tracked_count": 1301}
 
 
 def test_parse_real_shapes() -> None:
-    assert parse_index(INDEX) == {"obra/superpowers", "nginx/nginx"}
+    assert parse_index(INDEX) == TRACKED
     assert parse_trending(TRENDING) == BOARDS
-    assert parse_trending({}) == {} and parse_index([]) == frozenset()
+    assert parse_trending({}) == {} and parse_index([]) == {}
     assert parse_data_date(META) == "2026-11-25"
 
 
@@ -106,9 +107,7 @@ def ok(data: Any) -> Response:
 
 def test_load_from_site() -> None:
     site = Site(search_index=ok(INDEX), trending=ok(TRENDING), meta=ok(META))
-    assert load(BASE, transport=site) == Starstrata(
-        frozenset({"obra/superpowers", "nginx/nginx"}), BOARDS, "2026-11-25"
-    )
+    assert load(BASE, transport=site) == Starstrata(TRACKED, BOARDS, "2026-11-25")
     names = ("search-index", "trending", "meta")
     assert site.urls == [f"{BASE}data/{name}.json" for name in names]
 
@@ -122,7 +121,7 @@ def test_each_file_falls_back_to_empty(
 ) -> None:
     site = Site(search_index=failure, trending=ok(TRENDING), meta=ok(META))
     result = load(BASE, transport=site, sleep=lambda _: None)
-    assert result.tracked == frozenset() and result.trending == BOARDS
+    assert result.tracked == {} and result.trending == BOARDS
     assert "讀不到 starstrata 的 https://strata.example/data/search-index.json" in caplog.text
     site = Site(search_index=ok(INDEX), trending=failure, meta=ok(META))
     result = load(BASE, transport=site, sleep=lambda _: None)
@@ -141,12 +140,12 @@ def test_local_files_take_precedence(tmp_path: Path) -> None:
     )
     assert result.tracked and result.trending == {} and site.urls == []
     local = load("", index_file=tmp_path / "i.json", transport=site)
-    assert local == Starstrata(frozenset({"obra/superpowers", "nginx/nginx"}), {}, None)
+    assert local == Starstrata(TRACKED, {}, None)
     assert site.urls == []
     missing = load("", index_file=tmp_path / "none.json", transport=site)
-    assert missing == Starstrata(frozenset(), {}, None)
+    assert missing == Starstrata({}, {}, None)
 
 
 def test_no_url_reads_nothing() -> None:
     site = Site()
-    assert load("", transport=site) == Starstrata(frozenset(), {}, None) and site.urls == []
+    assert load("", transport=site) == Starstrata({}, {}, None) and site.urls == []

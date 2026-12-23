@@ -446,7 +446,7 @@ async function viewArticle(route, meta, all) {
     [t('article.github'), ext(ghUrl(a.repo), esc(a.repo))],
     a.homepage ? [t('article.homepage'), ext(a.homepage, esc(a.homepage.replace(/^https:\/\//, '').replace(/\/$/, '')))] : null,
     [t('article.source'), a.source_url ? ext(a.source_url, esc(VOCAB.sources[a.source] || a.source)) : esc(VOCAB.sources[a.source] || a.source)],
-    a.in_starstrata && meta.starstrata_url ? [t('article.starstrata'), ext(starstrataUrl(meta.starstrata_url, a.repo), t('article.starstrataLink'))] : null,
+    a.starstrata_repo && meta.starstrata_url ? [t('article.starstrata'), ext(starstrataUrl(meta.starstrata_url, a.starstrata_repo), t('article.starstrataLink'))] : null,
     a.trending && trendingText(a) ? [t('flag.trending'), esc(trendingText(a))] : null
   ].filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   const unknown = `<span class="unk">${t('article.unknown')}</span>`;
