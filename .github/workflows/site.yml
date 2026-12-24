@@ -130,7 +130,7 @@ jobs:
         run: uv sync --locked --no-dev
       - name: 建置網站
         run: uv run --no-dev starcore site --out _site
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
           # repo 名稱可以用 . 開頭（例如 owner/.github），預設會排除這類文章檔。
