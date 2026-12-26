@@ -283,6 +283,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - 重跑 workflow 會重複發送。
 - 用「Re-run failed jobs」重跑舊的執行時，如果 `main` 除了 `repo_meta.json` 還有較新的內容，`meta` 與 `build` 失敗，不會部署回舊的內容；這時改用「Re-run all jobs」。
 - 只有 `deploy` 失敗時，「Re-run failed jobs」不會重新建置網站，所以 `deploy` 直接失敗；改用「Re-run all jobs」。
+- 上傳的網站檔案名稱帶有第幾次執行，例如 `github-pages-2`，`deploy` 依名稱取用。同一次執行裡有兩個同名的檔案時，[deploy-pages 會失敗](https://github.com/actions/deploy-pages/blob/368f82528645a54fb793d4d04e342629a3f51346/src/internal/api-client.js)；「Re-run failed jobs」重跑上傳的 job 時就會多一個。
 - `site.yml` 的 `concurrency` 依序排隊，上限 100 個；超過上限時 GitHub 取消新的執行，那次 push 新增的文章不會通知。
 - 用 Bot API `sendMessage`，`parse_mode` 為 `HTML`，關閉連結預覽；標題、摘要、標籤與網址做 HTML 跳脫。
 - 某則訊息發送失敗時，其他文章照常發送，最後結束碼 `1`，log 列出失敗的 repo。失敗的文章不會自動補發。

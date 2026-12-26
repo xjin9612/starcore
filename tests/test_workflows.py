@@ -109,6 +109,13 @@ def test_rerun_of_meta_pushes_onto_the_repo_data_of_the_branch(clone: tuple[Path
     assert git(origin, "show", "main:repo_meta.json") == '{"o/a": 2, "o/b": 1}'
 
 
+def test_each_attempt_deploys_the_site_it_uploaded() -> None:
+    """重跑失敗的 job 時會再上傳一次：同一次執行裡兩個檔案同名時，deploy-pages 會失敗。"""
+    assert "          name: github-pages-${{ github.run_attempt }}\n" in _job("build")
+    name = "          artifact_name: github-pages-${{ needs.build.outputs.attempt }}\n"
+    assert name in _job("deploy")
+
+
 def test_deploy_does_not_reuse_the_site_of_an_earlier_attempt() -> None:
     """只重跑 deploy 時沒有重新建置，不部署上一次的網站。"""
     assert "attempt: ${{ github.run_attempt }}" in _job("build")
