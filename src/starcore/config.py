@@ -104,7 +104,8 @@ def parse_config(data: dict[str, Any]) -> Config:
 
 def load_config(path: Path) -> Config:
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        # Windows 的編輯器存成 UTF-8 時常在開頭加 BOM，tomllib 不接受。
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
         raise ConfigError(f"無法讀取 {path}：{e}") from None
     return parse_config(data)

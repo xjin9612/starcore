@@ -102,6 +102,13 @@ def test_invalid_vocab(edit: Callable[[Data], None], message: str) -> None:
     assert message in str(e.value)
 
 
+def test_vocab_with_a_bom_is_accepted(tmp_path: Path) -> None:
+    source = ROOT / "tests" / "fixtures" / "tags.toml"
+    path = tmp_path / "tags.toml"
+    path.write_bytes(b"\xef\xbb\xbf" + source.read_bytes())
+    assert load_vocab(path) == load_vocab(source)
+
+
 @pytest.mark.parametrize(
     "content", [b"ratings = [", "# \u8a3b\n".encode("big5"), None], ids=["toml", "big5", "missing"]
 )

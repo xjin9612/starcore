@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
@@ -122,3 +123,14 @@ def test_deploy_does_not_reuse_the_site_of_an_earlier_attempt() -> None:
     deploy = _job("deploy")
     guard = deploy.index("if: ${{ needs.build.outputs.attempt != github.run_attempt }}")
     assert guard < deploy.index("exit 1") < deploy.index("uses: actions/deploy-pages@")
+
+
+@pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"], ids=["plain", "bom"])
+def test_commit_step_reads_the_config_the_program_accepts(tmp_path: Path, bom: bytes) -> None:
+    """commit 日期用的時區與程式讀同一個 config.toml：開頭有 BOM 時也讀得到。"""
+    [command] = re.findall(r"uv run --no-dev python -c '(.+)'\)", _job("meta"))
+    (tmp_path / "config.toml").write_bytes(bom + '# 註解\n[site]\ntimezone = "UTC"\n'.encode())
+    done = subprocess.run(
+        [sys.executable, "-c", command], cwd=tmp_path, capture_output=True, text=True
+    )
+    assert (done.returncode, done.stdout) == (0, "UTC\n"), done.stderr

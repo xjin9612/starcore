@@ -63,6 +63,14 @@ def test_invalid_config(data: dict[str, Any], message: str) -> None:
     assert message in str(e.value)
 
 
+def test_config_with_a_bom_is_accepted(tmp_path: Path) -> None:
+    """Windows 的編輯器存成 UTF-8 時常在開頭加 BOM。"""
+    plain, bom = tmp_path / "plain.toml", tmp_path / "bom.toml"
+    plain.write_bytes((ROOT / "config.toml").read_bytes())
+    bom.write_bytes(b"\xef\xbb\xbf" + plain.read_bytes())
+    assert load_config(bom) == load_config(plain)
+
+
 @pytest.mark.parametrize(
     "content",
     [b"site = [", "# 註解\n".encode("big5") + b"[site]\n", None],

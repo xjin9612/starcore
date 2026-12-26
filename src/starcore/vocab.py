@@ -149,7 +149,8 @@ def parse_vocab(data: dict[str, Any]) -> Vocab:
 
 def load_vocab(path: Path) -> Vocab:
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        # Windows 的編輯器存成 UTF-8 時常在開頭加 BOM，tomllib 不接受。
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
         raise VocabError(f"無法讀取 {path}：{e}") from None
     return parse_vocab(data)

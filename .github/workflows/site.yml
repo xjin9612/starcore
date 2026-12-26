@@ -111,7 +111,7 @@ jobs:
             echo "repo 資訊沒有變動"
             exit 0
           fi
-          tz=$(uv run --no-dev python -c 'import tomllib; print(tomllib.load(open("config.toml", "rb"))["site"]["timezone"])')
+          tz=$(uv run --no-dev python -c 'import tomllib; print(tomllib.loads(open("config.toml", encoding="utf-8-sig").read())["site"]["timezone"])')
           git commit -q -m "chore(data): $(TZ="$tz" date +%F) repo 資訊"
           # 工作區還有未 commit 的變動時，沒有 --autostash 的 git 會拒絕 rebase。
           for attempt in 1 2 3; do
