@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from starcore.render import images
+from starcore.render import images, malformed_links
 from starcore.vocab import Rating, Source, Vocab
 
 REQUIRED = ("title", "summary", "discovered", "repo", "tags", "rating", "source")
@@ -122,6 +122,7 @@ def validate(fields: dict[str, FieldValue], path_repo: str, vocab: Vocab, body: 
     if len(scalar.get("summary", "")) > SUMMARY_MAX:
         errors.append(f"summary 超過 {SUMMARY_MAX} 字元")
     errors += [f"內文不支援圖片：{src}" for src in images(body)]
+    errors += [f"內文的連結網址格式不對：{href}" for href in malformed_links(body)]
 
     raw_tags = fields.get("tags") or []
     tags = raw_tags if isinstance(raw_tags, list) else [raw_tags]

@@ -194,6 +194,18 @@ def test_field_errors_do_not_hide_other_errors(tmp_path: Path, vocab: Vocab, fie
     assert "rating 只能是" in errors[0] and "discovered 不是 YYYY-MM-DD" in errors[0], errors
 
 
+@pytest.mark.parametrize(
+    "link",
+    ["[本機](http://[localhost:3000]/)", "<http://[1:2:]>", "| [x](https://[::1]g[::1]) |"],
+    ids=["host-in-brackets", "autolink", "in-a-table"],
+)
+def test_malformed_link_is_an_error_of_its_article(tmp_path: Path, vocab: Vocab, link: str) -> None:
+    bad = GOOD.replace("| 1 | 2 |", f"| 1 | 2 |\n{link}" if "|" in link else f"\n{link}")
+    errors = build(tmp_path, vocab, {"o/demo.md": bad, "p/demo.md": GOOD})
+    assert len(errors) == 2 and "o/demo.md" in errors[0]
+    assert "內文的連結網址格式不對：http" in errors[0]
+
+
 def test_duplicate_repo_ignoring_case_fails(tmp_path: Path, vocab: Vocab) -> None:
     files = {"o/demo.md": GOOD, "O/Demo.md": GOOD.replace("repo: o/demo", "repo: O/Demo")}
     if _case_insensitive(tmp_path):

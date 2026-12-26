@@ -67,6 +67,23 @@ def images(md_text: str) -> list[str]:
     ]
 
 
+def malformed_links(md_text: str) -> list[str]:
+    """內文裡無法解析的連結網址，例如 `http://[localhost:3000]/`。
+
+    render_body 遇到這種連結時丟出 ValueError，要先檢查。
+    """
+    found = []
+    for tok in _markdown().parse(md_text):
+        for child in tok.children or []:
+            href = str(child.attrGet("href") or "")
+            if child.type == "link_open":
+                try:
+                    urlsplit(href)
+                except ValueError:
+                    found.append(href)
+    return found
+
+
 def render_body(md_text: str) -> tuple[str, list[TocEntry]]:
     """回傳 (HTML, 目錄)。
 
