@@ -30,11 +30,18 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.checked.outputs.sha }}
+      attempt: ${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # 取分支最新的 commit，排隊的執行才看得到先前已 push 的資料。
           ref: ${{ github.ref_name }}
           persist-credentials: false
+      # 之後的 job 都用這個 commit：檢查期間又有 push 時，不會部署沒檢查過的內容。
+      - id: checked
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -63,8 +70,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # 取分支最新的 commit，排隊的執行才看得到先前已 push 的資料。
-          ref: ${{ github.ref_name }}
+          ref: ${{ needs.check.outputs.sha }}
+      # 只重跑失敗的 job 時，check 的輸出沿用上一次的：main 之後的內容不在裡面。
+      # https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs
+      - name: 確認重跑時 main 沒有較新的內容
+        if: ${{ needs.check.outputs.attempt != github.run_attempt }}
+        run: |
+          git fetch -q --depth=1 origin "$GITHUB_REF_NAME"
+          if ! git diff --quiet HEAD FETCH_HEAD -- . ':!repo_meta.json'; then
+            echo "::error::main 已有較新的內容，請改用「Re-run all jobs」"
+            exit 1
+          fi
+          # 從 main 現有的 repo_meta.json 開始更新，之後 rebase 才不會衝突。
+          git checkout -q FETCH_HEAD
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -117,11 +135,28 @@ jobs:
     if: ${{ !cancelled() && needs.check.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    outputs:
+      attempt: ${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
+      # 只重跑失敗的 job 時，check 的輸出沿用上一次的：main 之後的內容不在裡面。
+      # https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs
+      - name: 確認重跑時 main 沒有較新的內容
+        if: ${{ needs.check.outputs.attempt != github.run_attempt }}
+        run: |
+          git fetch -q --depth=1 origin "$GITHUB_REF_NAME"
+          if ! git diff --quiet HEAD FETCH_HEAD -- . ':!repo_meta.json'; then
+            echo "::error::main 已有較新的內容，請改用「Re-run all jobs」"
+            exit 1
+          fi
+      # meta 剛 push 的 repo 資訊在分支上，不在檢查過的 commit 裡。
+      - name: 取得最新的 repo_meta.json
+        run: |
+          git fetch -q --depth=1 origin "$GITHUB_REF_NAME"
+          git checkout -q FETCH_HEAD -- repo_meta.json
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -149,6 +184,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # 只重跑 deploy 時，取到的是上一次建置的網站，之後可能已經部署過較新的內容。
+      - name: 確認網站是這一次建置的
+        if: ${{ needs.build.outputs.attempt != github.run_attempt }}
+        run: |
+          echo "::error::這次沒有重新建置網站，請改用「Re-run all jobs」"
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 

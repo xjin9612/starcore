@@ -279,8 +279,10 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - `before` 是全為 0 的 SHA（新分支）或找不到的 commit（force push）時記警告並略過，避免把既有文章都當成新文章。
 - `--git-dir` 不是 git repo、`after` 找不到時，結束碼 `2`。
 - 建置失敗的 push 不會部署，也不發通知；修正後的 push 裡那篇文章已不是新增，不會補發。
-- `check` 與 `build` checkout 分支最新的 commit，不是觸發的 commit。較晚的 push 帶有錯誤的文章、且在較早那次執行的 `build` checkout 前進了 `main` 時，較早那次也失敗，它新增的文章不部署也不通知。修正的 push 只通知自己新增的文章。
+- `check` checkout 分支最新的 commit，不是觸發的 commit；`meta` 與 `build` 用 `check` 檢查過的那一個。較晚的 push 帶有錯誤的文章、且在較早那次執行的 `check` checkout 前進了 `main` 時，較早那次也失敗，它新增的文章不部署也不通知。修正的 push 只通知自己新增的文章。
 - 重跑 workflow 會重複發送。
+- 用「Re-run failed jobs」重跑舊的執行時，如果 `main` 除了 `repo_meta.json` 還有較新的內容，`meta` 與 `build` 失敗，不會部署回舊的內容；這時改用「Re-run all jobs」。
+- 只有 `deploy` 失敗時，「Re-run failed jobs」不會重新建置網站，所以 `deploy` 直接失敗；改用「Re-run all jobs」。
 - `site.yml` 的 `concurrency` 依序排隊，上限 100 個；超過上限時 GitHub 取消新的執行，那次 push 新增的文章不會通知。
 - 用 Bot API `sendMessage`，`parse_mode` 為 `HTML`，關閉連結預覽；標題、摘要、標籤與網址做 HTML 跳脫。
 - 某則訊息發送失敗時，其他文章照常發送，最後結束碼 `1`，log 列出失敗的 repo。失敗的文章不會自動補發。
@@ -332,6 +334,7 @@ https://xjin9612.github.io/starcore/#/a/nginx/nginx
 - 相依套件用 `uv sync --locked` 安裝，`uv.lock` 過期時失敗。部署只安裝執行期相依（`--no-dev`）。
 - `site.yml` 只在 `main` 執行。`concurrency` 同時只允許一個執行，其餘依序排隊（`queue: max`，上限 100 個）。
 - `site.yml` 的 `check` job 跑 `sync_skill.py --check`、ruff、mypy、pytest，失敗時不抓取 repo 資訊也不部署。瀏覽器測試只在 `ci.yml` 跑。
+- `site.yml` 的 `meta` 與 `build` 使用 `check` 檢查過的 commit，檢查期間又有的 push 由排隊的下一次執行處理。`build` 另外從分支取最新的 `repo_meta.json`，包含 `meta` 剛 push 的資料。
 - `site.yml` 的 `meta` job：
   - 排程與手動執行時查全部文章；push 時加 `--only-new`，只查新文章，新文章部署時就有 repo 資訊。
   - `repo_meta.json` 有變動才 commit，以 `github-actions[bot]` push 到 `main`；push 失敗時 rebase 後重試，最多 3 次。rebase 帶 `--autostash`，未 commit 的變動不擋住 push。commit 訊息的日期依 `site.timezone`。
