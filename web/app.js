@@ -90,7 +90,7 @@ function ratingHtml(key) {
   if (!r) return '';
   const n = VOCAB.ratings.length;
   const pips = Array.from({ length: n }, (_, i) => `<i class="${i < n - r.rank ? 'on' : ''}"></i>`).join('');
-  return `<span class="rating ${esc(key)}" title="${esc(r.desc)}"><span class="pips" aria-hidden="true">${pips}</span><span aria-hidden="true">${esc(r.name)}</span><span class="sr">${esc(t('rating.sr', { label: r.name }))}</span></span>`;
+  return `<span class="rating lv${r.rank}" title="${esc(r.desc)}"><span class="pips" aria-hidden="true">${pips}</span><span aria-hidden="true">${esc(r.name)}</span><span class="sr">${esc(t('rating.sr', { label: r.name }))}</span></span>`;
 }
 const tagTitle = tag => VOCAB.tagInfo[tag]?.desc || '';
 
@@ -278,9 +278,10 @@ function kpisHtml(meta, items) {
     const text = fmt(n);
     return n ? `<a class="kpi-link" href="${listHash({ ...list, ...route })}">${text}<span class="sr">${sr}</span></a>` : text;
   };
+  const top = VOCAB.ratings[0];
   return `<dl class="kpis" aria-label="${t('kpis.label')}">
     <div class="kpi"><dt>${t('kpi.count')}</dt><dd>${value(meta.count, {}, t('kpi.countLink'))}</dd></div>
-    <div class="kpi"><dt>${t('kpi.must')}</dt><dd class="acc">${value(meta.ratings?.must ?? 0, { rating: 'must' }, t('kpi.mustLink'))}</dd></div>
+    <div class="kpi"><dt>${esc(top.name)}</dt><dd class="acc">${value(meta.ratings?.[top.key] ?? 0, { rating: top.key }, esc(t('kpi.ratingLink', { name: top.name })))}</dd></div>
     <div class="kpi"><dt>${t('kpi.recent')}</dt><dd>${value(items.filter(isRecent).length, { recent: true }, t('kpi.recentLink'))}</dd></div>
     <div class="kpi"><dt>${t('kpi.archived')}</dt><dd class="${meta.archived ? 'warn' : ''}">${value(meta.archived, { archived: true }, t('kpi.archivedLink'))}</dd></div>
   </dl>`;

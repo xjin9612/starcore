@@ -52,6 +52,8 @@ starcore 是作者整理的 GitHub 項目評測文章站：每篇文章介紹一
 | 參考 | `control-border` 外框 | ●●○○ |
 | 觀望 | `control-border` 虛線外框、`muted` 文字 | ●○○○ |
 
+等級依 `tags.toml` 的順序套用樣式，第五級以後與觀望相同。
+
 ## 版面
 
 - 內容最寬 1680px（`--content-max`），寬螢幕時置中、左右留白；頁首與頁尾的底色仍然滿版。這個寬度與 starstrata 相同。

@@ -67,11 +67,11 @@ body:has(.a-page) .subnav { position: static; }
 .tp-note { margin: 0; color: var(--muted); font-size: 14px; }
 
 /* 推薦程度徽章：顏色 + 文字 + 形狀 */
-.rating { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; line-height: 22px; padding: 0 10px; border-radius: var(--radius-pill); font-weight: 700; white-space: nowrap; border: 1.5px solid transparent; }
-.rating.must { background: var(--accent); color: var(--on-accent); }
-.rating.rec { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
-.rating.ref { border-color: var(--control-border); color: var(--ink); }
-.rating.watch { border: 1.5px dashed var(--control-border); color: var(--muted); }
+.rating { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; line-height: 22px; padding: 0 10px; border-radius: var(--radius-pill); font-weight: 700; white-space: nowrap; border: 1.5px dashed var(--control-border); color: var(--muted); }
+/* lv 是 tags.toml 裡的順序，0 是最高一級；第四級以後用上面的樣式。 */
+.rating.lv0 { border: 1.5px solid transparent; background: var(--accent); color: var(--on-accent); }
+.rating.lv1 { border: 1.5px solid var(--accent); color: var(--ink); background: var(--accent-soft); }
+.rating.lv2 { border-style: solid; color: var(--ink); }
 .rating .pips { display: inline-flex; gap: 2px; }
 .rating .pips i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .3; }
 .rating .pips i.on { opacity: 1; }

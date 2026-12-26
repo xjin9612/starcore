@@ -1025,6 +1025,37 @@ def test_tag_panel_counts_respect_recent_filter(page: Page, base_url: str) -> No
     expect(page.locator('#tagPanel [data-tag="golang"]')).to_be_disabled()
 
 
+def test_top_rating_follows_the_vocabulary(page: Page, base_url: str) -> None:
+    """tags.toml 把最高一級改名：數字列、連結與徽章樣式都跟著變。"""
+
+    def vocabulary(data: Any) -> Any:
+        data["ratings"][0] |= {"key": "top", "label": "首選"}
+        return data
+
+    def counts(data: Any) -> Any:
+        data["ratings"]["top"] = data["ratings"].pop("must")
+        return data
+
+    def articles(data: Any) -> Any:
+        for item in data["items"]:
+            item["rating"] = "top" if item["rating"] == "must" else item["rating"]
+        return data
+
+    patch_json(page, "tags", vocabulary)
+    patch_json(page, "meta", counts)
+    patch_json(page, "articles", articles)
+    goto(page, base_url)
+    expect(page.locator(".kpi dt").nth(1)).to_have_text("首選")
+    link = page.locator(".kpi .kpi-link").nth(1)
+    expect(link).to_have_text("2（列出首選的文章）")
+    link.click()
+    page.wait_for_function("location.hash === '#/?rating=top'")
+    expect_cards(page, 2)
+    badge = page.locator("#view .card .rating").first
+    expect(badge).to_contain_text("首選")
+    expect(badge).to_have_css("background-color", "rgb(180, 83, 9)")
+
+
 def test_kpi_zero_is_not_a_link(page: Page, server_url: str) -> None:
     goto(page, server_url + "empty-zh/#/")
     expect(page.locator(".kpi dd")).to_have_count(4)
