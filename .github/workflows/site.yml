@@ -5,7 +5,7 @@ on:
     branches: [main]
   schedule:
     # 每天 UTC 23:41（台灣時間 07:41），在 starstrata 的每日更新（UTC 21:17 開始）部署之後，
-    # 「今日上榜」才會對上 starstrata 當天的榜單。GitHub 負載高時會延後排程的執行。
+    # 「Trending」才會對上 starstrata 當天的榜單。GitHub 負載高時會延後排程的執行。
     - cron: "41 23 * * *"
   workflow_dispatch:
 
