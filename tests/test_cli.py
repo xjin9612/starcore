@@ -13,7 +13,7 @@ from starcore.cli import main
 from starcore.http import Request, Response
 from starcore.repo_meta import GitHubClient
 from starcore.site import MARKER
-from tests.support import STARSTRATA_URL, write_config
+from tests.support import STARSTRATA_URL, TAGS, write_config
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -23,7 +23,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """在 tmp_path 準備一份 repo 的副本：設定、詞彙、前端、資產與示意文章。"""
     write_config(tmp_path / "config.toml")
-    shutil.copyfile(ROOT / "tags.toml", tmp_path / "tags.toml")
+    shutil.copyfile(TAGS, tmp_path / "tags.toml")
     for name in ("web", "assets"):
         shutil.copytree(ROOT / name, tmp_path / name)
     shutil.copytree(FIXTURES / "articles", tmp_path / "articles")

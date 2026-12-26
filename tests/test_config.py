@@ -19,8 +19,8 @@ def raw(**site: Any) -> dict[str, Any]:
 
 
 def test_repo_config_is_valid() -> None:
-    cfg = load_config(ROOT / "config.toml")
-    assert cfg.locale == "zh-TW" and cfg.site_url.endswith("/")
+    """repo 的設定值可以自由修改，測試只確認讀得進來。"""
+    load_config(ROOT / "config.toml")
 
 
 def test_urls_get_trailing_slash_and_may_be_empty() -> None:

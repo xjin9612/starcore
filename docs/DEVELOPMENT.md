@@ -41,7 +41,7 @@ uv run mypy
 uv run pytest
 ```
 
-改了 `web/` 或 `src/starcore/site.py` 時，另外跑瀏覽器測試。第一次執行前先下載 Chromium：
+改了 `web/`，或 `src/starcore/` 的 `site.py`、`site_page.py`、`build.py`、`render.py` 時，另外跑瀏覽器測試。第一次執行前先下載 Chromium：
 
 ```sh
 uv run playwright install chromium
@@ -65,8 +65,9 @@ uv run python tools/sync_skill.py
 ## 測試規則
 
 - 測試不連網路。`tests/conftest.py` 讓 `urllib.request.urlopen` 一律失敗；HTTP 用假的 transport 模擬。
-- 測試不依賴 repo 的 `config.toml` 與使用者的 git 設定：設定檔由 `tests/support.py` 產生，呼叫 git 的測試設定 `GIT_CONFIG_GLOBAL=/dev/null`。
-  - 例外是 `tests/test_cli.py` 的 `test_repo_files_build`：用 repo 的 `config.toml`、`articles/`、`repo_meta.json` 建置網站，確認真實文章通過驗證。
+- 測試不依賴 repo 的 `config.toml` 與 `tags.toml` 的內容，也不依賴使用者的 git 設定：設定檔由 `tests/support.py` 產生，詞彙用 `tests/fixtures/tags.toml`，呼叫 git 的測試設定 `GIT_CONFIG_GLOBAL=/dev/null`。
+  - 例外是 `tests/test_cli.py` 的 `test_repo_files_build`：用 repo 的 `config.toml`、`tags.toml`、`articles/`、`repo_meta.json` 建置網站，確認真實文章通過驗證。
+  - `tests/test_config.py`、`tests/test_vocab.py` 只檢查 repo 的兩個檔案讀得進來，`tests/test_sync_skill.py` 檢查 skill 與 `tags.toml` 一致。
 - `tests/conftest.py` 在每個測試前移除環境變數 `GITHUB_TOKEN` 與 `TELEGRAM_*`，需要的測試自己設定。
 - 測試用的資料放在 `tests/fixtures/`：
   - `articles/`：10 篇示意文章，由 `make_samples.py` 產生。`tests/test_build.py` 檢查兩者一致，改文章時改產生器再重新產生。

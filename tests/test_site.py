@@ -15,6 +15,7 @@ from starcore.build import SiteData
 from starcore.config import Config
 from starcore.site import MARKER, SiteError, build_site
 from starcore.vocab import load_vocab
+from tests.support import TAGS
 
 ROOT = Path(__file__).resolve().parent.parent
 CFG = Config("zh-TW", "Asia/Taipei", "", "")
@@ -29,7 +30,7 @@ def inputs(tmp_path: Path) -> tuple[Path, list[Path], SiteData]:
     icon = tmp_path / "assets" / "icon.svg"
     icon.parent.mkdir()
     icon.write_text("<svg/>", encoding="utf-8")
-    vocab = load_vocab(ROOT / "tags.toml")
+    vocab = load_vocab(TAGS)
     data = SiteData([], vocab, {}, "zh-TW", "Asia/Taipei", datetime(2026, 11, 25, tzinfo=UTC))
     return web, [icon], data
 

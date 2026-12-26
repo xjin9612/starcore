@@ -22,7 +22,7 @@ import pytest
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 from starcore.cli import main
-from tests.support import write_config
+from tests.support import TAGS, write_config
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
@@ -51,7 +51,7 @@ def _build(work: Path, name: str, out: Path) -> None:
                 "--repo-meta",
                 str(FIXTURES / "repo_meta.json"),
                 "--tags",
-                str(REPO_ROOT / "tags.toml"),
+                str(TAGS),
                 "site",
                 "--out",
                 str(out),

@@ -15,6 +15,7 @@ from starcore.build import SiteData, write_data
 from starcore.render import RESERVED_IDS, images, plain_text, render_body
 from starcore.vocab import Vocab, load_vocab
 from tests.scripts import load_script
+from tests.support import TAGS
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -46,7 +47,7 @@ source_url: https://example.com/post/#/a   # 註解；網址裡的 # 不是註�
 
 @pytest.fixture(scope="module")
 def vocab() -> Vocab:
-    return load_vocab(ROOT / "tags.toml")
+    return load_vocab(TAGS)
 
 
 def write_articles(root: Path, files: dict[str, str]) -> Path:

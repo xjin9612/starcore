@@ -14,6 +14,7 @@ import pytest
 
 from starcore.vocab import Rating, Source, load_vocab
 from tests.scripts import load_script
+from tests.support import TAGS
 
 ROOT = Path(__file__).resolve().parent.parent
 BLOCKS = "".join(
@@ -28,7 +29,7 @@ def sync() -> ModuleType:
 
 
 def test_render_replaces_only_marked_blocks(sync: ModuleType) -> None:
-    vocab = load_vocab(ROOT / "tags.toml")
+    vocab = load_vocab(TAGS)
     text = "前\n" + BLOCKS + "後\n"
     new = sync.render(text, vocab)
     assert new.startswith("前\n<!-- sync:start ratings -->\n## 推薦程度") and "舊" not in new
@@ -40,7 +41,7 @@ def test_render_replaces_only_marked_blocks(sync: ModuleType) -> None:
 
 
 def test_render_follows_the_vocabulary(sync: ModuleType) -> None:
-    vocab = load_vocab(ROOT / "tags.toml")
+    vocab = load_vocab(TAGS)
     rating = Rating("new", "新級", "New", "a|b", "a|b")
     source = Source("blog", "部落格", "Blog")
     status = next(c for c in vocab.categories if c.key == "status")
@@ -61,14 +62,14 @@ def test_render_follows_the_vocabulary(sync: ModuleType) -> None:
 
 
 def test_status_rule_is_omitted_without_status_category(sync: ModuleType) -> None:
-    vocab = load_vocab(ROOT / "tags.toml")
+    vocab = load_vocab(TAGS)
     categories = tuple(c for c in vocab.categories if c.key != "status")
     new = sync.render(BLOCKS, dataclasses.replace(vocab, categories=categories))
     assert "還不穩定時才加" not in new and "4. 「Trending」與「已封存」" in new
 
 
 def test_rules_name_categories_and_owner_only_tags(sync: ModuleType) -> None:
-    vocab = load_vocab(ROOT / "tags.toml")
+    vocab = load_vocab(TAGS)
     new = sync.render(BLOCKS, vocab)
     assert "3. 組合：「程式語言 & 框架」 + 「項目類型」 + 其他（選填）。" in new
     assert "6. `favorites`、`tested` 只在使用者明確指定時才加。" in new
@@ -84,7 +85,7 @@ def test_rules_name_categories_and_owner_only_tags(sync: ModuleType) -> None:
 
 @pytest.fixture
 def workspace(tmp_path: Path, sync: ModuleType, monkeypatch: pytest.MonkeyPatch) -> Path:
-    shutil.copyfile(ROOT / "tags.toml", tmp_path / "tags.toml")
+    shutil.copyfile(TAGS, tmp_path / "tags.toml")
     (tmp_path / "SKILL.md").write_text("前\n" + BLOCKS, encoding="utf-8")
     monkeypatch.setattr(sync, "ROOT", tmp_path)
     monkeypatch.setattr(sync, "TAGS", tmp_path / "tags.toml")

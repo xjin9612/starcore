@@ -26,7 +26,7 @@ def base() -> Data:
 
 def test_repo_tags_toml_is_valid() -> None:
     vocab = load_vocab(ROOT / "tags.toml")
-    assert vocab.required_labels and len(vocab.ratings) == 4
+    assert vocab.required_labels
 
 
 def test_minimal_vocab() -> None:

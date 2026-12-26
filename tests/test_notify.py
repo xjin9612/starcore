@@ -18,7 +18,7 @@ from starcore.cli import main
 from starcore.http import Response
 from starcore.notify import GitError, NoBaseError, added_articles, article_url, message
 from starcore.vocab import load_vocab
-from tests.support import SITE_URL, write_config
+from tests.support import SITE_URL, TAGS, write_config
 from tests.test_http import Fake
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,7 +60,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     write_config(tmp_path / "config.toml")
-    shutil.copyfile(ROOT / "tags.toml", tmp_path / "tags.toml")
+    shutil.copyfile(TAGS, tmp_path / "tags.toml")
     git(tmp_path, "init", "-q", "-b", "main")
     copy_article(tmp_path, "nginx/nginx")
     copy_article(tmp_path, "obra/superpowers")
@@ -127,7 +127,7 @@ def test_no_base_commit(repo: Path, before: str) -> None:
 
 
 def test_message_formats() -> None:
-    vocab = load_vocab(ROOT / "tags.toml")
+    vocab = load_vocab(TAGS)
     articles, _ = load_articles(FIXTURES / "articles", vocab)
     nginx = next(a for a in articles if a.repo == "nginx/nginx")
     assert message(nginx, vocab, "zh-TW", SITE) == (
@@ -154,7 +154,7 @@ def test_article_url_encodes_each_segment() -> None:
 
 
 def test_tags_are_escaped() -> None:
-    vocab = load_vocab(ROOT / "tags.toml")
+    vocab = load_vocab(TAGS)
     articles, _ = load_articles(FIXTURES / "articles", vocab)
     nginx = next(a for a in articles if a.repo == "nginx/nginx")
     risky = nginx.__class__(**{**nginx.__dict__, "tags": ("a<b", "c&d", "multi-lang")})

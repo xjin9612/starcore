@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+# 內容固定的詞彙清單，不跟著 repo 的 tags.toml 變動。
+TAGS = Path(__file__).parent / "fixtures" / "tags.toml"
 SITE_URL = "https://me.example/starcore/"
 STARSTRATA_URL = "https://starstrata.example/"
 STARFAULT_URL = "https://starfault.example/"
