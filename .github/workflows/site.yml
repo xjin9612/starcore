@@ -46,7 +46,7 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           require-checksums: true
-      # tests/test_i18n.py 用 node 讀取 web/i18n.js。
+      # tests/test_i18n.py 與 test_web.py 用 node 執行 web/ 的程式。
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
