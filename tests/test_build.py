@@ -183,8 +183,28 @@ def test_every_error_of_every_article_is_listed(tmp_path: Path, vocab: Vocab) ->
 
 @pytest.mark.parametrize(
     "field",
-    ["title: Demo\nauthor: me", "title: [Demo]", "title:", "", 'title: "Demo"'],
-    ids=["unknown", "list", "empty", "missing", "quoted"],
+    [
+        "title: Demo\nauthor: me",
+        "title: [Demo]",
+        "title:",
+        "",
+        'title: "Demo"',
+        "title: C # 入門",
+        "title: Demo\ntitle: Again",
+        "title: [Demo",
+        "Title: Demo",
+    ],
+    ids=[
+        "unknown",
+        "list",
+        "empty",
+        "missing",
+        "quoted",
+        "comment",
+        "duplicate",
+        "unclosed-list",
+        "malformed-line",
+    ],
 )
 def test_field_errors_do_not_hide_other_errors(tmp_path: Path, vocab: Vocab, field: str) -> None:
     bad = GOOD.replace("title: Demo", field).replace("rating: 推薦", "rating: 好")
@@ -262,10 +282,10 @@ def test_unreadable_article_is_reported_with_the_others(tmp_path: Path, vocab: V
 
 
 def test_front_matter_parser() -> None:
-    fields, body = parse_front_matter("---\na: 1  # x\nb: [x, y]\n---\nbody")
-    assert fields == {"a": "1", "b": ["x", "y"]} and body == "body"
-    assert parse_front_matter("---\na: 1\n---")[1] == ""
-    with pytest.raises(ArticleError, match="開頭沒有"):
+    front = parse_front_matter("---\na: 1  # x\nb: [x, y]\n---\nbody")
+    assert front.fields == {"a": "1", "b": ["x", "y"]} and front.body == "body"
+    assert parse_front_matter("---\na: 1\n---").body == ""
+    with pytest.raises(ArticleError, match="檔案開頭沒有"):
         parse_front_matter("# no front matter")
     with pytest.raises(ArticleError, match="沒有結尾"):
         parse_front_matter("---\na: 1\n")
@@ -337,8 +357,7 @@ def test_plain_text_unescapes_and_keeps_the_whole_article() -> None:
 def test_articles_are_sorted_newest_first_then_by_repo(tmp_path: Path, vocab: Vocab) -> None:
     def article(repo: str, day: str) -> Article:
         text = GOOD.replace("o/demo", repo).replace("2026-11-25", day)
-        fields, body = parse_front_matter(text)
-        return validate(fields, repo, vocab, body)
+        return validate(parse_front_matter(text), repo, vocab)
 
     articles = [
         article("b/x", "2026-11-25"),

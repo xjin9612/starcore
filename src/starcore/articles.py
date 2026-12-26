@@ -29,6 +29,15 @@ _FIELD = re.compile(r"([a-z_]+):\s*(.*)")
 type FieldValue = str | list[str]
 
 
+@dataclass(frozen=True)
+class FrontMatter:
+    fields: dict[str, FieldValue]
+    body: str
+    errors: list[str]
+    broken: frozenset[str]
+    """清單沒有結尾的欄位：不在 fields 裡，也不算缺少。"""
+
+
 class ArticleError(ValueError):
     pass
 
@@ -54,8 +63,11 @@ def valid_segment(name: str) -> bool:
     return bool(_SEGMENT.fullmatch(name)) and name not in (".", "..")
 
 
-def parse_front_matter(text: str) -> tuple[dict[str, FieldValue], str]:
-    """只支援 skill 規定的寫法：`key: value`、`key: [a, b]`、行尾 ` # 註解`。"""
+def parse_front_matter(text: str) -> FrontMatter:
+    """只支援 skill 規定的寫法：`key: value`、`key: [a, b]`、行尾 ` # 註解`。
+
+    找不到欄位區塊時丟出 ArticleError；區塊裡格式不對的行列在 errors，其他行照常解析。
+    """
     if not text.startswith("---\n"):
         raise ArticleError("檔案開頭沒有 --- 欄位區塊")
     lines = text[4:].split("\n")
@@ -64,38 +76,46 @@ def parse_front_matter(text: str) -> tuple[dict[str, FieldValue], str]:
     except ValueError:
         raise ArticleError("欄位區塊沒有結尾的 ---") from None
     fields: dict[str, FieldValue] = {}
+    errors: list[str] = []
+    broken: set[str] = set()
     for no, raw in enumerate(lines[:end], start=2):
         line = _COMMENT.sub("", raw).strip()
         if not line:
             continue
         m = _FIELD.fullmatch(line)
         if not m:
-            raise ArticleError(f"第 {no} 行格式不對：{raw!r}")
+            errors.append(f"第 {no} 行格式不對：{raw!r}")
+            continue
         key, value = m.groups()
         if key in NO_COMMENT and line != raw.strip():
-            raise ArticleError(f"{key} 不能含「空白 + #」，# 之後會被當成註解")
-        if key in fields:
-            raise ArticleError(f"欄位 {key} 重複")
+            errors.append(f"{key} 不能含「空白 + #」，# 之後會被當成註解")
+        if key in fields or key in broken:
+            errors.append(f"欄位 {key} 重複")
+            continue
         if value.startswith("["):
             if not value.endswith("]"):
-                raise ArticleError(f"{key} 的清單沒有結尾的 ]")
+                errors.append(f"{key} 的清單沒有結尾的 ]")
+                broken.add(key)
+                continue
             fields[key] = [v.strip() for v in value[1:-1].split(",") if v.strip()]
         else:
             fields[key] = value
-    return fields, "\n".join(lines[end + 1 :])
+    return FrontMatter(fields, "\n".join(lines[end + 1 :]), errors, frozenset(broken))
 
 
 def _quoted(value: str) -> bool:
     return len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'"
 
 
-def validate(fields: dict[str, FieldValue], path_repo: str, vocab: Vocab, body: str) -> Article:
+def validate(front: FrontMatter, path_repo: str, vocab: Vocab) -> Article:
     """path_repo 是由檔案路徑得到的 owner/name。所有錯誤合併成一個 ArticleError。
 
     欄位缺少、寫成清單或加了引號時，只略過依賴該欄位的檢查，其他檢查照常進行。
     """
-    errors = [f"不認得的欄位 {k}" for k in fields if k not in REQUIRED + OPTIONAL]
-    errors += [f"缺少欄位 {k}" for k in REQUIRED if not fields.get(k)]
+    fields, body = front.fields, front.body
+    errors = list(front.errors)
+    errors += [f"不認得的欄位 {k}" for k in fields if k not in REQUIRED + OPTIONAL]
+    errors += [f"缺少欄位 {k}" for k in REQUIRED if not fields.get(k) and k not in front.broken]
     scalar: dict[str, str] = {}
     for key, value in fields.items():
         if key == "tags" or key not in REQUIRED + OPTIONAL:
@@ -196,8 +216,7 @@ def load_articles(root: Path, vocab: Vocab) -> tuple[list[Article], list[str]]:
             continue
         try:
             text = path.read_text(encoding="utf-8-sig")
-            fields, body = parse_front_matter(text)
-            articles.append(validate(fields, f"{owner}/{name}", vocab, body))
+            articles.append(validate(parse_front_matter(text), f"{owner}/{name}", vocab))
         except ArticleError as e:
             errors.append(f"{path}：{e}")
         except (OSError, UnicodeDecodeError) as e:
