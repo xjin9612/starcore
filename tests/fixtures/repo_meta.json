@@ -1,0 +1,82 @@
+{
+ "toeverything/AFFiNE": {
+  "stars": 77979,
+  "language": "TypeScript",
+  "license": null,
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "mvanhorn/last30days-skill": {
+  "stars": 74187,
+  "language": "Python",
+  "license": null,
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "jingyaogong/minimind": {
+  "stars": 70163,
+  "language": "Python",
+  "license": null,
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "obra/superpowers": {
+  "stars": 325783,
+  "language": "Shell",
+  "license": null,
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "Tracer-Cloud/opensre": {
+  "stars": 15177,
+  "language": "Python",
+  "license": null,
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "cathrynlavery/diagram-design": {
+  "stars": 72000,
+  "language": "HTML",
+  "license": null,
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "nginx/nginx": {
+  "stars": 33216,
+  "language": "C",
+  "license": "BSD-2-Clause",
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "HKUDS/CLI-Anything": {
+  "stars": 64732,
+  "language": "Python",
+  "license": null,
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "firecrawl/firecrawl": {
+  "stars": 208914,
+  "language": "TypeScript",
+  "license": null,
+  "pushed_at": "2026-11-24",
+  "archived": false,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ },
+ "example-org/legacy-sync": {
+  "stars": 1834,
+  "language": "Go",
+  "license": "MIT",
+  "pushed_at": "2025-03-10",
+  "archived": true,
+  "fetched_at": "2026-11-25T00:10:00+00:00"
+ }
+}

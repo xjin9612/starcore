@@ -1,0 +1,21 @@
+# starcore 設定。載入時會檢查型別與值；未知的區段或鍵視為錯誤。
+
+[site]
+# 介面語言：zh-TW 或 en。文章內容固定是繁中。
+locale = "zh-TW"
+# IANA 時區名稱。網站上的 repo 資訊更新時間依此顯示；repo_meta.json 的 pushed_at 日期依此換算，
+# 改了之後要等下一次抓取 repo 資訊才會更新。
+timezone = "Asia/Taipei"
+# 網站網址，用在分享標籤與 Telegram 訊息的文章連結；空字串表示不附。
+# 必須是 https:// 開頭，不可含 ? 與 #。
+url = "https://xjin9612.github.io/starcore/"
+
+[starstrata]
+# starstrata 網站網址，也用在頁尾的家族連結。空字串表示不讀取、不列出。
+# 建置時讀取 data/ 下的 search-index.json、trending.json 與 meta.json。
+# 網址必須是 https:// 開頭，不可含 ? 與 #。
+url = "https://xjin9612.github.io/starstrata/"
+
+[starfault]
+# starfault 網站的網址，只用在頁尾的家族連結；空字串表示不列出。必須是 https:// 開頭，不可含 ? 與 #。
+url = "https://xjin9612.github.io/starfault/"
