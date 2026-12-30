@@ -148,7 +148,7 @@ tests/                             pytest；tests/e2e/ 是瀏覽器測試
 | 文章內容 | `articles/` | `data/articles.json`、`data/search.json`、`data/articles/<owner>/<name>.json` |
 
 - skill 裡 `<!-- sync:start X -->` 到 `<!-- sync:end X -->` 之間的內容由 `tools/sync_skill.py` 產生，不手改。CI 執行 `sync_skill.py --check`，不一致時失敗。
-- Claude Code 不會自動載入 `skills/`，由 `CLAUDE.md` 指定寫文章時讀取 SKILL.md。
+- Claude Code 不會自動載入 `skills/`，由 `AGENTS.md` 指定寫文章時讀取 SKILL.md。
 - `tags.toml` 格式不對時建置失敗：缺欄位、未知的鍵、key 或 label 重複、同一個標籤出現在兩個分類、沒有 `required` 分類。
 - key 與標籤只能用小寫英數與 `-`（例如 `self-hosted`）：它們會出現在網址參數與文章的逗號清單裡。
 
