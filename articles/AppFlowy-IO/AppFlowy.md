@@ -52,7 +52,7 @@ AppFlowy 是以 Notion 為對照的工作空間應用程式，把文件、wiki�
 - 公開 repo 的原始碼落後於發布版：`main` 的版本號是 0.11.4，最近的程式碼修改在 2026 年 3 月，之後只有 README 與翻譯的提交；release 已到 0.15.1。官方表示會「稍後」把 Flutter 程式碼合併回公開 repo。依此推論，現在從原始碼建置拿不到最新功能。
 - 自架元件多：官方 compose 包含 nginx、PostgreSQL（pgvector）、Redis、MinIO、GoTrue 認證、Cloud、Worker、Search、AI、MCP、Web 與 Admin 等服務。
 - 自架的 AI 功能需要啟用 AI 的商業授權，並自備 OpenAI、Anthropic 等模型供應商的 API key。
-- 與 Notion 的功能差距：官方比較頁承認 Notion 在地圖檢視與整合生態較強；第三方整合數量、API 與範本庫的差距未實測。
+- 與 Notion 的功能差距：官方比較頁說明 Notion 在地圖檢視與整合生態較強；第三方整合數量、API 與範本庫的差距未實測。
 
 **替代方案**
 

@@ -78,7 +78,7 @@ README 也明列不適合的情境：大量表格數據、資訊密度高的培�
 - **社群活躍度**（2026-12-12 的數字）：
   - 31,241 stars、2,132 forks。
   - main 共 43 個 commit，最後一次推送在 2026-10-30。
-  - GitHub 列出 3 位貢獻者，op7418 以外兩位各 1 個 commit。另有 32 個 commit 的作者帳號未連結 GitHub，可能是作者本人的另一個信箱，無法確認。
+  - GitHub 列出 3 位貢獻者，op7418 以外兩位各 1 個 commit。另有 32 個 commit 的作者帳號未連結 GitHub。
   - 只有一個 release：v1.1.0（2026-05-15），沒有附件。之後的演講者模式等功能只在 main 上。
   - 開放中的 issue 29 個、PR 25 個；已關閉的 issue 7 個。
   - README 列出 360 安全龍蝦、Kimi work、Cola Skill 金牌贊助與真格 Token Grant 支持。SPONSORS.md 寫明贊助資訊不寫入使用者產出的簡報。

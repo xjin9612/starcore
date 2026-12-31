@@ -65,7 +65,7 @@ Deskflow 是開源的鍵盤滑鼠共享工具。桌上有兩三台電腦時，�
 **替代方案**
 
 - **Synergy**：Deskflow 的商業下游，付費、有官方支援；Synergy 3 與 Deskflow 不互通。
-- **Input Leap**：從 Barrier 延續的分支，README 稱它已不活躍（dead fork）。
+- **Input Leap**：從 Barrier 延續的分支，README 說明它已不活躍。
 - **Barrier**：已停止維護，Input Leap 即為其後繼。
 - **Lan Mouse**：Rust 實作，目標是原生前端並與 Deskflow 互通；README 說目前輸入處理方式差異大，尚未相容。
 - **Mouse without Borders**：微軟 PowerToys 內建，只支援 Windows 之間共享。

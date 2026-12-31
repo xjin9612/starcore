@@ -55,7 +55,7 @@ README 也明列不該用的情境：留在 Git 裡、每個 sprint 都會改的
 
 **限制**
 
-- 不是 diagram-as-code：輸出是完整 HTML，PR 裡沒有好讀的 diff。README 自己承認，常變動的文件圖仍以 Mermaid 為佳。
+- 不是 diagram-as-code：輸出是完整 HTML，PR 裡沒有好讀的 diff。README 說明，常變動的文件圖仍以 Mermaid 為佳。
 - 產出品質取決於使用的模型，同一個 prompt 兩次的版面可能不同（README 明載）。
 - PNG 匯出要另裝 Playwright 與 Chromium；匯出只含圖本體，不含 full 變體的編輯卡片。
 - 託管安裝下直接改 `style-guide.md` 會被更新覆蓋，要客製得走 profile 或 clone 後 symlink。

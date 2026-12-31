@@ -54,7 +54,7 @@ Beads（指令 `bd`）是專為 AI 程式設計代理設計的 issue tracker，�
 - 架構變動大：早期以 SQLite 加 git 追蹤的 JSONL 為主，現在改以 Dolt 為資料來源；舊的教學與社群文章多已不適用。
 - 升級不只換執行檔：跨 schema 遷移時，要指定一個 clone 執行 `bd migrate schema` 並推送，其他 clone 再 `bd bootstrap`；舊版執行檔打不開新版資料庫。
 - 預設開啟匿名使用統計（只含指令名稱、版本與作業系統），要用 `bd metrics off` 或 `DO_NOT_TRACK=1` 關閉。
-- 文件細節多、篇幅長，曾有使用者在 issue 批評 AI 生成風格難以閱讀。
+- 文件細節多、篇幅長，有使用者在 issue 反映不易閱讀。
 - 代理是否確實使用 Beads 取決於代理本身遵守指示的程度，曾有使用者回報 Claude Code 搭配 Opus 4.5 時不用 bd（相關 issue 已關閉，現況未實測）。
 - `go install` 預設不含內嵌 Dolt，只能用 server 模式；要完整功能需開 cgo 或改用其他安裝方式。
 
@@ -100,5 +100,5 @@ Beads（指令 `bd`）是專為 AI 程式設計代理設計的 issue tracker，�
 - [FAQ](https://github.com/gastownhall/beads/blob/main/docs/reference/faq.md)
 - [社群工具清單](https://github.com/gastownhall/beads/blob/main/docs/community-tools.md)
 - [v1.3.4 release](https://github.com/gastownhall/beads/releases/tag/v1.3.4)
-- [Issue #376：文件風格的批評](https://github.com/gastownhall/beads/issues/376)
+- [Issue #376：文件風格的意見](https://github.com/gastownhall/beads/issues/376)
 - [Issue #429：與 Opus 4.5 加 Claude Code 的相容性](https://github.com/gastownhall/beads/issues/429)

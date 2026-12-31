@@ -58,10 +58,10 @@ source: 其他
 
 **限制**
 
-- 多數 engineering skill 綁 issue tracker：`/to-spec`、`/to-tickets`、`/triage`、`/wayfinder` 都假設已跑過 `/setup-matt-pocock-skills`。不採用這套 tracker 慣例，這幾個會失去大半價值。
-- 另一部分價值綁 `GLOSSARY.md` 與 ADR：`tdd`、`diagnosing-bugs`、`to-spec` 等都假設專案有領域詞彙表與 ADR。沒有這兩樣，剩下的是寫得不錯的 prompt。
+- 多數 engineering skill 綁 issue tracker：`/to-spec`、`/to-tickets`、`/triage`、`/wayfinder` 都假設已跑過 `/setup-matt-pocock-skills`。不採用這套 tracker 慣例，這幾個 skill 較難發揮作用。
+- 另一部分價值綁 `GLOSSARY.md` 與 ADR：`tdd`、`diagnosing-bugs`、`to-spec` 等都假設專案有領域詞彙表與 ADR。沒有這兩樣時，其餘內容仍可當一般 prompt 使用。
 - 用 plugin 安裝拿不到 `misc/` 與 `in-progress/` 的 skill，要用 `npx skills@latest add` 以檔案方式安裝。兩種方式不能並存，否則每個 skill 會有兩份。
-- 沒有 eval 或 benchmark，星數反映的是傳播度，不是實測效果。
+- 沒有 eval 或 benchmark。
 - 變動頻繁：skill 會改名、搬移或直接刪除（`deprecated/` 是空的，退役的 skill 直接刪掉），例如詞彙表檔名已從 `CONTEXT.md` 改為 `GLOSSARY.md`。用檔案安裝時要自己追更新。
 - 全英文，術語與流程偏 Matt Pocock 個人的工作方式。
 

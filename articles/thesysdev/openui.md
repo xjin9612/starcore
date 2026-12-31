@@ -51,7 +51,7 @@ OpenUI 是 Thesys 開源的生成式 UI（Generative UI）框架。它要解決�
 
 **限制**
 
-- 「The Open Standard for Generative UI」是 Thesys 的自稱。規格由單一公司撰寫與維護，沒有標準組織或多方治理。
+- 「The Open Standard for Generative UI」由 Thesys 提出，規格也由 Thesys 撰寫與維護，目前沒有標準組織參與。
 - 「最多少 67% token」是最佳情況。`benchmarks/` 的七個情境合計約少 47%（對 YAML）到 53%（對 Vercel JSON-Render）。比較對象包含 Thesys 自家的 C1 JSON。
 - benchmark 的測法要注意：模型（GPT-5.2，temperature 0）只產生 OpenUI Lang，其他格式是把同一份 AST 轉換出來的。它量的是格式本身的長度，不是模型直接輸出 JSON 時的實際表現，也沒有比較輸出正確率。
 - README 的比較表（token 1x 對 3x、延遲 4.9 秒對 14.2 秒）是廠商自評，沒有第三方驗證。
@@ -91,7 +91,7 @@ OpenUI 是 Thesys 開源的生成式 UI（Generative UI）框架。它要解決�
 | 社群活躍度 | 4 | stars 與發版頻率很高；貢獻集中在 Thesys 團隊 |
 | 長期前景 | 4 | 投入大、採用者增加中；方向由單一公司主導，標準地位未定 |
 
-- **推薦程度**：推薦。要讓 LLM 回應可互動的 UI，它是目前覆蓋平台最廣、規格最完整的開源選項之一，核心也能完全自架。但「開放標準」只是廠商自稱，benchmark 由自家設計，部分進階功能綁 Thesys 雲端，所以不列為必備。
+- **推薦程度**：推薦。要讓 LLM 回應可互動的 UI，它是目前覆蓋平台最廣、規格最完整的開源選項之一，核心也能完全自架。但「開放標準」由 Thesys 提出，目前沒有標準組織參與，benchmark 由自家設計，部分進階功能綁 Thesys 雲端，所以不列為必備。
 - **適合對象**：要在 AI 產品裡呈現圖表、表單等結構化回答的前端團隊，以及要讓同一個 agent 同時出現在網頁、手機與聊天平台的開發者。
 
 ## 🔗 參考來源
