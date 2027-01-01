@@ -27,7 +27,7 @@ flowchart LR
 
 ## 開發環境
 
-需要 Python 3.14 以上與 [uv](https://docs.astral.sh/uv/)，以及 Node.js。`tests/test_i18n.py` 與 `tests/test_web.py` 用 `node` 執行 `web/` 的程式，不需要 npm 套件。
+需要 Python 3.14 以上與 [uv](https://docs.astral.sh/uv/)，以及 Node.js 26（版本寫在 `.node-version`）。`tests/test_i18n.py` 與 `tests/test_web.py` 用 `node` 執行 `web/` 的程式，不需要 npm 套件。
 
 ```sh
 uv sync --locked
